@@ -22,6 +22,7 @@ from homeassistant.config_entries import SOURCE_REAUTH
 from homeassistant.const import ATTR_ENTITY_ID, CONF_URL, CONF_USERNAME
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers import issue_registry as ir
 from yarl import URL
 
 from custom_components.nextcloud_talk import api
@@ -1361,7 +1362,7 @@ async def test_edit_message(
     ("answer", "key", "by_user"),
     [
         ({"status": 400, "json": ocs({"error": "age"}, 400)}, "edit_too_old", True),
-        ({"status": 404, "json": ocs([], 404)}, "not_found", True),
+        ({"status": 404, "json": ocs([], 404)}, "message_not_found", True),
         ({"status": 405, "json": ocs([], 405)}, "not_allowed", True),
         ({"status": 403, "json": ocs([], 403)}, "forbidden", False),
         ({"exc": aiohttp.ClientConnectionError()}, "cannot_connect", False),
@@ -1526,9 +1527,13 @@ async def test_only_own_messages(
 @pytest.mark.parametrize(
     ("answer", "key", "by_user"),
     [
-        ({"json": load_fixture("chat_message_context.json")}, "not_found", True),
-        ({"status": 304}, "not_found", True),
-        ({"status": 404, "json": ocs([], 404)}, "not_found", True),
+        (
+            {"json": load_fixture("chat_message_context.json")},
+            "message_not_found",
+            True,
+        ),
+        ({"status": 304}, "message_not_found", True),
+        ({"status": 404, "json": ocs([], 404)}, "message_not_found", True),
         ({"exc": aiohttp.ClientConnectionError()}, "cannot_connect", False),
     ],
     ids=["not_in_answer", "no_messages", "not_found", "connection"],
@@ -1584,6 +1589,22 @@ async def test_add_reaction_rejected(
         await _call(hass, "add_reaction", {"message_id": 104, "reaction": "👍👍"})
 
     assert err.value.translation_key == "reaction_rejected"
+
+
+async def test_add_reaction_message_not_found(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, loaded: MockConfigEntry
+) -> None:
+    """An unknown message ID is an input error about the message.
+
+    The text must not suggest removing the conversation, which still works.
+    """
+    aioclient_mock.post(f"{TALK_REACTION}/{TOKEN}/999", status=404, json=ocs([], 404))
+
+    with pytest.raises(ServiceValidationError) as err:
+        await _call(hass, "add_reaction", {"message_id": 999, "reaction": "👍"})
+
+    assert err.value.translation_key == "message_not_found"
+    assert not ir.async_get(hass).issues
 
 
 async def test_add_reaction_invalid(

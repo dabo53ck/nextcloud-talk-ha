@@ -13,9 +13,12 @@ All notable changes to this project are documented here. The format follows
   chat gets only its own messages. The actions send text with Markdown, a
   title, a picture or another file with a caption, silent messages and
   replies.
-- **Sign in through the browser.** Setup opens the Nextcloud sign-in and gets
-  an app password for Home Assistant. Entering an app password by hand works
-  too.
+- **Sign in through the browser.** Setup opens the Nextcloud sign-in, gets an
+  app password for Home Assistant and then opens the dialog to add the first
+  conversation. Entering an app password by hand works too. When you remove
+  the entry, Home Assistant deletes the app password only if it made it from
+  the normal password of the account; delete any other one yourself in
+  Nextcloud under **Settings → Security → Devices & sessions**.
 - **Edit, delete and react.** *Send message* returns the message ID, and
   further actions edit or delete that message or add and remove reactions.
 - **Repairs** for a Nextcloud that cannot be reached for a while, and for a

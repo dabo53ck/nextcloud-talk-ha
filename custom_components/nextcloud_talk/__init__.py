@@ -48,6 +48,28 @@ def _client(
     )
 
 
+async def async_migrate_entry(
+    hass: HomeAssistant, entry: NextcloudTalkConfigEntry
+) -> bool:
+    """Bring the entry data up to the current version.
+
+    Version 1.2: older entries marked an app password from the browser
+    sign-in as made by Home Assistant, so removing the entry would have
+    deleted it. The browser may hand back an app password that is also
+    used elsewhere, and a 1.1 entry cannot tell which kind it holds, so
+    all of them now keep their password.
+
+    Home Assistant itself refuses entries of a newer major version.
+    """
+    if entry.minor_version < 2:
+        hass.config_entries.async_update_entry(
+            entry,
+            data={**entry.data, CONF_APP_PASSWORD_CREATED: False},
+            minor_version=2,
+        )
+    return True
+
+
 async def async_setup_entry(
     hass: HomeAssistant, entry: NextcloudTalkConfigEntry
 ) -> None:
@@ -94,11 +116,12 @@ async def async_unload_entry(
 async def async_remove_entry(
     hass: HomeAssistant, entry: NextcloudTalkConfigEntry
 ) -> None:
-    """Delete the app password the browser sign-in created for this entry.
+    """Delete the app password Home Assistant made for this entry.
 
-    Only passwords Home Assistant created itself: one typed in by hand may
-    also be used by something else. It is the last request ever made with
-    it, so a failure is only logged.
+    That is only the one made in place of a typed-in account password. An
+    app password typed in by hand or handed back by the browser sign-in
+    may also be used by something else, so it stays. Deleting is the last
+    request ever made with the password, so a failure is only logged.
     """
     if not entry.data.get(CONF_APP_PASSWORD_CREATED):
         return

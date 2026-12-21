@@ -23,11 +23,14 @@ import probatio as vol
 from homeassistant.config_entries import (
     SOURCE_REAUTH,
     SOURCE_RECONFIGURE,
+    SOURCE_USER,
     ConfigEntry,
     ConfigEntryState,
     ConfigFlow,
     ConfigFlowResult,
     ConfigSubentryFlow,
+    FlowType,
+    SubentryFlowContext,
     SubentryFlowResult,
 )
 from homeassistant.const import CONF_TOKEN, CONF_URL, CONF_USERNAME, CONF_VERIFY_SSL
@@ -210,7 +213,8 @@ class NextcloudTalkConfigFlow(ConfigFlow, domain=DOMAIN):
     """Connect Home Assistant to one Nextcloud account."""
 
     VERSION = 1
-    MINOR_VERSION = 1
+    # 2: app_password_created is no longer set by the browser sign-in.
+    MINOR_VERSION = 2
 
     def __init__(self) -> None:
         """Start with nothing signed in."""
@@ -226,11 +230,13 @@ class NextcloudTalkConfigFlow(ConfigFlow, domain=DOMAIN):
         self._poll_task: asyncio.Task[None] | None = None
         self._credentials: LoginCredentials | None = None
         self._login_error: str | None = None
-        # Client holding an app password made for this flow (by the browser
-        # sign-in, or in place of a typed-in account password) that no
-        # entry stores yet; it is deleted again if the flow ends without one.
+        # Client holding the app password made for this flow in place of a
+        # typed-in account password, while no entry stores it; it is deleted
+        # again if the flow ends without one. Passwords from the browser
+        # sign-in are never deleted: the alternative sign-in there hands back
+        # an app password that already exists and may be in use elsewhere,
+        # and Home Assistant cannot tell the two apart.
         self._unused: NextcloudTalkClient | None = None
-        self._unused_password: str | None = None
         self._user: User | None = None
         self._data: dict[str, Any] = {}
 
@@ -277,31 +283,21 @@ class NextcloudTalkConfigFlow(ConfigFlow, domain=DOMAIN):
             _async_clean_up(), "Nextcloud Talk: delete unused app password"
         )
 
-    def _mark_unused(self, login_name: str, app_password: str) -> NextcloudTalkClient:
-        """Remember an app password made for this flow; return its client."""
+    def _mark_unused(self, login_name: str, app_password: str) -> None:
+        """Remember the app password made for this flow."""
         self._unused = NextcloudTalkClient(
             self._session(), self._url, login_name, app_password
         )
-        self._unused_password = app_password
-        return self._unused
 
     async def _async_discard_login(self) -> None:
-        """Delete an app password that was made for this flow for nothing.
+        """Delete the app password made for this flow if no entry got it.
 
         Otherwise every cancelled attempt would leave a password called
         "Home Assistant (Nextcloud Talk HA)" behind in the account's security
-        settings. A password an entry signs in with stays: the alternative
-        sign-in in the browser hands back an existing app password instead
-        of a new one.
+        settings.
         """
         client, self._unused = self._unused, None
-        password, self._unused_password = self._unused_password, None
         if client is None:
-            return
-        if any(
-            entry.data.get(CONF_APP_PASSWORD) == password
-            for entry in self._async_current_entries(include_ignore=False)
-        ):
             return
         try:
             await client.async_revoke_app_password()
@@ -471,10 +467,6 @@ class NextcloudTalkConfigFlow(ConfigFlow, domain=DOMAIN):
                 return
             if credentials is not None:
                 self._credentials = credentials
-                # Nextcloud created the app password when access was allowed.
-                # Mark it unused right away, so closing the dialog before the
-                # account check still deletes it.
-                self._mark_unused(credentials.login_name, credentials.app_password)
 
     async def _async_poll_login(self) -> None:
         """Poll until access is allowed, it fails or time runs out."""
@@ -532,12 +524,9 @@ class NextcloudTalkConfigFlow(ConfigFlow, domain=DOMAIN):
         self, login_name: str, app_password: str, *, from_browser: bool
     ) -> ConfigFlowResult:
         """Sign in, read account and Talk, then continue by flow source."""
-        if from_browser:
-            client = self._mark_unused(login_name, app_password)
-        else:
-            client = NextcloudTalkClient(
-                self._session(), self._url, login_name, app_password
-            )
+        client = NextcloudTalkClient(
+            self._session(), self._url, login_name, app_password
+        )
         try:
             user = await client.async_get_user()
             await client.async_get_capabilities()
@@ -554,7 +543,9 @@ class NextcloudTalkConfigFlow(ConfigFlow, domain=DOMAIN):
             CONF_USERNAME: login_name,
             CONF_APP_PASSWORD: app_password,
             CONF_USER_ID: user.id,
-            CONF_APP_PASSWORD_CREATED: from_browser,
+            # Only an app password Home Assistant made itself is deleted
+            # when the entry is removed (_async_own_app_password).
+            CONF_APP_PASSWORD_CREATED: False,
         }
         if self.source == SOURCE_REAUTH:
             entry = self._get_reauth_entry()
@@ -663,19 +654,41 @@ class NextcloudTalkConfigFlow(ConfigFlow, domain=DOMAIN):
         if self._is_configured(self._url, self._user.id):
             await self._async_discard_login()
             return self.async_abort(reason="already_configured")
-        self._unused = self._unused_password = None
+        self._unused = None
         return self.async_create_entry(
             title=_entry_title(self._user.display_name, self._url), data=self._data
         )
+
+    @override
+    async def async_on_create_entry(self, result: ConfigFlowResult) -> ConfigFlowResult:
+        """Go straight on to adding the first conversation.
+
+        Without one the account has nowhere to send to, so the dialog opens
+        right away. If no conversation can be added yet (the subentry flow
+        ends at once, for example while Nextcloud cannot be reached), the
+        setup just ends.
+        """
+        try:
+            subentry = await self.hass.config_entries.subentries.async_init(
+                (result["result"].entry_id, SUBENTRY_TYPE_CONVERSATION),
+                context=SubentryFlowContext(source=SOURCE_USER),
+            )
+        except Exception:
+            _LOGGER.exception("Could not open the dialog to add a conversation")
+            return result
+        if subentry["type"] is not FlowResultType.ABORT:
+            result["next_flow"] = (FlowType.CONFIG_SUBENTRIES_FLOW, subentry["flow_id"])
+        return result
 
     async def async_step_other_account(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Go back to the start form and forget the account.
 
-        An app password made for this sign-in is deleted again. The typed-in
-        login name and password are not suggested again: they belong to
-        the wrong account.
+        An app password made in place of a typed-in account password is
+        deleted again; one from the browser sign-in stays (see _unused). The
+        typed-in login name and password are not suggested again: they
+        belong to the wrong account.
         """
         await self._async_discard_login()
         self._user = None
@@ -796,7 +809,7 @@ class NextcloudTalkConfigFlow(ConfigFlow, domain=DOMAIN):
 
         ``title`` None keeps the title of the entry.
         """
-        self._unused = self._unused_password = None
+        self._unused = None
         title = entry.title if title is None else title
         # Named on purpose: without a reason Home Assistant shows its own
         # generic text instead of the integration's.

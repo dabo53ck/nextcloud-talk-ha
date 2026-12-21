@@ -34,14 +34,14 @@
       },
       "confirm": {
         "title": "Is this the right account?",
-        "description": "Signed in as **{display_name}** ({user_id}) on {host}.\n\nAll messages from Home Assistant come from this account. Nextcloud does not notify anyone about messages from their own account, so do not use your personal account here.\n\nAfterwards, add the conversations Home Assistant should write to with **Add conversation**.",
+        "description": "Signed in as **{display_name}** ({user_id}) on {host}.\n\nAll messages from Home Assistant come from this account. Nextcloud does not notify anyone about messages from their own account, so do not use your personal account here.\n\nNext, you add the first conversation Home Assistant should write to.",
         "menu_options": {
           "use_account": "Use this account",
           "other_account": "Sign in with another account"
         },
         "menu_option_descriptions": {
           "use_account": "Home Assistant sends all messages from this account.",
-          "other_account": "Back to the sign-in. Home Assistant forgets this account and deletes the app password it created for it. To sign in with another account in the browser, open the sign-in page in a private window."
+          "other_account": "Back to the sign-in. Home Assistant forgets this account. An app password from the browser sign-in stays in Nextcloud, so delete it there under \"Settings → Security → Devices & sessions\". To sign in with another account in the browser, open the sign-in page in a private window."
         }
       },
       "reauth_confirm": {
@@ -122,7 +122,7 @@
             "conversation": "Choose a conversation"
           },
           "menu_option_descriptions": {
-            "person": "Home Assistant starts the one-to-one chat, and the person sees it in Talk.",
+            "person": "Home Assistant starts the one-to-one chat. The person sees it in Talk once the first message arrives.",
             "conversation": "A conversation the Home Assistant account is already part of, for example a group chat."
           }
         },
@@ -133,7 +133,7 @@
             "person": "Start a one-to-one chat with a person"
           },
           "menu_option_descriptions": {
-            "person": "Home Assistant starts the one-to-one chat, and the person sees it in Talk."
+            "person": "Home Assistant starts the one-to-one chat. The person sees it in Talk once the first message arrives."
           }
         },
         "conversation": {
@@ -264,6 +264,9 @@
     },
     "media_unavailable": {
       "message": "Could not load the selected media. Check that it still exists and, for a camera, that it is turned on."
+    },
+    "message_not_found": {
+      "message": "Nextcloud could not find this message in the conversation. Check the message ID; the message may also have been deleted."
     },
     "message_rejected": {
       "message": "Talk did not accept the message. Details may be in the Nextcloud log."

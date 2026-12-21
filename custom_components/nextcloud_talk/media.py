@@ -100,8 +100,8 @@ class Attachment:
 class _FileNotAllowedError(Exception):
     """The path is outside the folders Home Assistant may read.
 
-    ``folder`` is the folder of the resolved path; ``protected`` marks
-    folders that should never be allowed.
+    ``folder`` is the folder to name in the text (``_not_allowed``);
+    ``protected`` marks folders that should never be allowed.
     """
 
     def __init__(self, folder: Path, *, protected: bool) -> None:
@@ -288,6 +288,24 @@ def _read_path(path: Path) -> bytes:
         return file.read(MAX_ATTACHMENT_SIZE + 1)
 
 
+def _not_allowed(
+    hass: HomeAssistant, given: Path, resolved: Path
+) -> _FileNotAllowedError:
+    """The error for a file outside the allowed folders. Blocking.
+
+    ``given`` is the folder of the path as the action gave it, ``resolved``
+    the folder its link leads to, if the file is a link. Home Assistant
+    checks the resolved path, so that is the folder to allow. Only when
+    the given folder is blocked for good does the text name it instead:
+    /etc/os-release is a link to /usr/lib/os-release, and the text should
+    say /etc.
+    """
+    config_dir = Path(hass.config.config_dir).resolve()
+    if not hass.config.is_allowed_path(str(given)) and _is_protected(given, config_dir):
+        return _FileNotAllowedError(given, protected=True)
+    return _FileNotAllowedError(resolved, protected=_is_protected(resolved, config_dir))
+
+
 def _read_allowed_file(hass: HomeAssistant, path: str) -> bytes:
     """Read ``path`` if Home Assistant may. Blocking.
 
@@ -299,10 +317,7 @@ def _read_allowed_file(hass: HomeAssistant, path: str) -> bytes:
     """
     file = Path(path).resolve()
     if not hass.config.is_allowed_path(str(file)):
-        config_dir = Path(hass.config.config_dir).resolve()
-        raise _FileNotAllowedError(
-            file.parent, protected=_is_protected(file.parent, config_dir)
-        )
+        raise _not_allowed(hass, Path(path).parent.resolve(), file.parent)
     try:
         return _read_path(file)
     except (FileNotFoundError, NotADirectoryError) as err:
