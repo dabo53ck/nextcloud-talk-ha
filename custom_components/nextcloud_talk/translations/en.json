@@ -176,7 +176,7 @@
         "chat_not_allowed": "Nextcloud does not let the Home Assistant account start a one-to-one chat with this person. The Nextcloud admin may have limited which accounts can find each other in the sharing settings, for example to accounts in the same group. Ask the admin to put both accounts in a shared group or to remove that limit."
       },
       "abort": {
-        "entry_not_loaded": "The Nextcloud account is not connected right now. Check it under **Settings → Devices & services → Nextcloud Talk**: if it shows an error and offers no sign-in, select **Reload**. Then try again.",
+        "entry_not_loaded": "The Nextcloud account is not connected right now. Check it under **Settings → Devices & services → Nextcloud Talk HA**: if it shows an error and offers no sign-in, select **Reload**. Then try again.",
         "already_configured": "This conversation is already added.",
         "cannot_connect": "Could not connect to Nextcloud. Try again later.",
         "auth_failed": "Nextcloud no longer accepts the sign-in. Sign in again when Home Assistant asks you to, then add the conversation.",
@@ -209,7 +209,7 @@
       "message": "This Nextcloud account may not share files in Talk (for example a guest account)."
     },
     "auth_failed": {
-      "message": "Nextcloud no longer accepts the app password. Sign in again under Settings → Devices & services → Nextcloud Talk."
+      "message": "Nextcloud no longer accepts the app password. Sign in again under Settings → Devices & services → Nextcloud Talk HA."
     },
     "bad_request": {
       "message": "Talk did not accept the request. Check what you entered in the action. Details are in the Home Assistant logs."
@@ -284,7 +284,7 @@
       "message": "This message cannot be changed."
     },
     "not_found": {
-      "message": "Nextcloud could not find the conversation or the message. It may have been deleted, or Home Assistant is no longer part of the conversation. If the conversation is gone, remove it under Settings → Devices & services → Nextcloud Talk."
+      "message": "Nextcloud could not find the conversation or the message. It may have been deleted, or Home Assistant is no longer part of the conversation. If the conversation is gone, remove it under Settings → Devices & services → Nextcloud Talk HA."
     },
     "not_nextcloud": {
       "message": "There is no Nextcloud at this address."

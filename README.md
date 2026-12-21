@@ -1,11 +1,11 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="custom_components/nextcloud_talk/brand/dark_icon.png">
-    <img src="custom_components/nextcloud_talk/brand/icon.png" alt="Nextcloud Talk" height="96">
+    <source media="(prefers-color-scheme: dark)" srcset="custom_components/nextcloud_talk/brand/dark_logo.png">
+    <img src="custom_components/nextcloud_talk/brand/logo.png" alt="Nextcloud Talk HA: Home Assistant notifications for Nextcloud Talk" height="96">
   </picture>
 </p>
 
-# Nextcloud Talk
+# Nextcloud Talk HA
 
 [![Release](https://img.shields.io/github/v/release/dabo53ck/nextcloud-talk-ha?label=release)](https://github.com/dabo53ck/nextcloud-talk-ha/releases)
 [![Marketplace (HACS)](https://img.shields.io/badge/Marketplace%20%28HACS%29-Custom-orange.svg)](https://www.home-assistant.io/integrations/marketplace/)
@@ -45,8 +45,7 @@ that you set up for Home Assistant, so Nextcloud needs no bot or extra app.
   no longer exists.
 - English and German.
 
-Version 0.1 only sends. Receiving messages and chatting with Assist are
-planned.
+Receiving messages and chatting with Assist are planned.
 
 ## Requirements
 
@@ -65,7 +64,7 @@ planned.
 
 [![Open in the Marketplace (HACS)](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=dabo53ck&repository=nextcloud-talk-ha&category=integration)
 
-1. Open the link above, or go to **Settings → Marketplace** and search for **Nextcloud Talk**.
+1. Open the link above, or go to **Settings → Marketplace** and search for **Nextcloud Talk HA**.
 2. Select **Install**. If Home Assistant asks for a restart, restart it, then
    continue with [Setup](#setup).
 
@@ -77,18 +76,13 @@ corner of **Settings → Marketplace** and enter `dabo53ck/nextcloud-talk-ha`.
 1. Copy `custom_components/nextcloud_talk` into `/config/custom_components/`.
 2. Restart Home Assistant.
 
-> [!IMPORTANT]
-> Another custom integration, `highTowerSU/ha-nextcloud-chat`, uses the same
-> domain `nextcloud_talk`. Only one of the two can be installed at a time.
-> Remove the other one first.
-
 ## Setup
 
-[![Open your Home Assistant instance and start setting up Nextcloud Talk.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=nextcloud_talk)
+[![Open your Home Assistant instance and start setting up Nextcloud Talk HA.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=nextcloud_talk)
 
 ### Connect the account
 
-1. **Settings → Devices & services → Add integration → Nextcloud Talk**.
+1. **Settings → Devices & services → Add integration → Nextcloud Talk HA**.
 2. Enter the address you open Nextcloud with, for example
    `cloud.example.com`, and select **Sign in**.
 3. A new browser tab opens the Nextcloud sign-in. Sign in with the account
@@ -177,7 +171,7 @@ For the other options, use `nextcloud_talk.send_message`.
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/send-message-dark.png">
-    <img src="docs/images/send-message-light.png" alt="Developer tools with the Nextcloud Talk action Send message, sending a title, a message and an image from the media to the Family conversation" width="400">
+    <img src="docs/images/send-message-light.png" alt="Developer tools with the Nextcloud Talk HA action Send message, sending a title, a message and an image from the media to the Family conversation" width="400">
   </picture>
 </p>
 
@@ -349,7 +343,6 @@ Talk again instead; the repair then goes away.
 
 ## Known limitations
 
-- Version 0.1 only sends. It does not receive messages yet.
 - Files cannot be sent to conversations on another Nextcloud server
   (federated conversations). Text works.
 - Talk allows edits only up to 24 hours after sending.
@@ -361,11 +354,11 @@ Talk again instead; the repair then goes away.
 
 ## Removal
 
-1. **Settings → Devices & services → Nextcloud Talk** → three-dot menu of
+1. **Settings → Devices & services → Nextcloud Talk HA** → three-dot menu of
    the entry → **Delete**. Home Assistant revokes its app password in
    Nextcloud. If Nextcloud cannot be reached at that moment, delete the app
    password by hand under **Settings → Security → Devices & sessions**.
-2. Optional: **Settings → Marketplace** → **Nextcloud Talk** → three-dot
+2. Optional: **Settings → Marketplace** → **Nextcloud Talk HA** → three-dot
    menu → **Uninstall**, then restart Home Assistant. After a manual
    installation, delete the folder `custom_components/nextcloud_talk`
    instead.
