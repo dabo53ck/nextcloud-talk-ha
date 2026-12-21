@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [v0.1.0-rc.4] - 2026-12-21
+
 ### Fixed
 
 - **An AI agent sees the quoted message of a reply.** It now gets the quote
