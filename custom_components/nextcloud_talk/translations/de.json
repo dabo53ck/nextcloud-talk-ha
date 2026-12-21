@@ -176,7 +176,7 @@
         "chat_not_allowed": "Nextcloud lässt das Home-Assistant-Konto keinen Einzelchat mit dieser Person starten. Vielleicht hat der Nextcloud-Admin in den Teilen-Einstellungen eingeschränkt, welche Konten sich finden, zum Beispiel nur in derselben Gruppe. Bitte den Admin darum, beide Konten in eine gemeinsame Gruppe aufzunehmen oder diese Einschränkung aufzuheben."
       },
       "abort": {
-        "entry_not_loaded": "Das Nextcloud-Konto ist gerade nicht verbunden. Prüf es unter **Einstellungen → Geräte & Dienste → Nextcloud Talk**: Zeigt es einen Fehler und keine Anmeldung, wähle **Neu laden**. Versuch es dann noch einmal.",
+        "entry_not_loaded": "Das Nextcloud-Konto ist gerade nicht verbunden. Prüf es unter **Einstellungen → Geräte & Dienste → Nextcloud Talk HA**: Zeigt es einen Fehler und keine Anmeldung, wähle **Neu laden**. Versuch es dann noch einmal.",
         "already_configured": "Diese Unterhaltung ist schon hinzugefügt.",
         "cannot_connect": "Keine Verbindung zu Nextcloud. Versuch es später noch einmal.",
         "auth_failed": "Nextcloud nimmt die Anmeldung nicht mehr an. Melde dich neu an, wenn Home Assistant dich darum bittet, und füge die Unterhaltung dann hinzu.",
@@ -209,7 +209,7 @@
       "message": "Dieses Nextcloud-Konto darf in Talk keine Dateien teilen (z. B. ein Gastkonto)."
     },
     "auth_failed": {
-      "message": "Nextcloud nimmt das App-Passwort nicht mehr an. Melde dich unter Einstellungen → Geräte & Dienste → Nextcloud Talk neu an."
+      "message": "Nextcloud nimmt das App-Passwort nicht mehr an. Melde dich unter Einstellungen → Geräte & Dienste → Nextcloud Talk HA neu an."
     },
     "bad_request": {
       "message": "Talk hat die Anfrage nicht angenommen. Prüf die Angaben in der Aktion. Details stehen im Protokoll von Home Assistant."
@@ -284,7 +284,7 @@
       "message": "Diese Nachricht lässt sich nicht ändern."
     },
     "not_found": {
-      "message": "Nextcloud hat die Unterhaltung oder die Nachricht nicht gefunden. Vielleicht wurde sie gelöscht, oder Home Assistant ist nicht mehr in der Unterhaltung. Gibt es die Unterhaltung nicht mehr, entferne sie unter Einstellungen → Geräte & Dienste → Nextcloud Talk."
+      "message": "Nextcloud hat die Unterhaltung oder die Nachricht nicht gefunden. Vielleicht wurde sie gelöscht, oder Home Assistant ist nicht mehr in der Unterhaltung. Gibt es die Unterhaltung nicht mehr, entferne sie unter Einstellungen → Geräte & Dienste → Nextcloud Talk HA."
     },
     "not_nextcloud": {
       "message": "Unter dieser Adresse ist keine Nextcloud."
