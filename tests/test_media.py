@@ -254,6 +254,50 @@ async def test_file_not_allowed_hidden_config_folder(
     assert _placeholders(err)["media"] == "/media"
 
 
+async def test_file_not_allowed_names_folder_given(
+    hass: HomeAssistant, www: Path, tmp_path: Path
+) -> None:
+    """A link in a blocked folder: the text names that folder.
+
+    /etc/os-release, for example, is a link to /usr/lib/os-release; the
+    text names /etc, the folder the action asked for.
+    """
+    real = tmp_path / "outside" / "real.jpg"
+    real.parent.mkdir()
+    real.write_text("x")
+    link = tmp_path / "backups" / "link.jpg"
+    link.parent.mkdir()
+    link.symlink_to(real)
+
+    with pytest.raises(ServiceValidationError) as err:
+        await async_file_attachment(hass, str(link))
+
+    assert err.value.translation_key == "file_not_allowed_protected"
+    assert _placeholders(err)["folder"] == str(link.parent)
+
+
+async def test_file_not_allowed_names_folder_to_allow(
+    hass: HomeAssistant, www: Path, tmp_path: Path
+) -> None:
+    """A link between two folders that may be allowed names its target.
+
+    Home Assistant checks where the link leads, so that is the folder the
+    text tells the person to allow.
+    """
+    real = tmp_path / "elsewhere" / "real.jpg"
+    real.parent.mkdir()
+    real.write_text("x")
+    link = tmp_path / "outside" / "link.jpg"
+    link.parent.mkdir()
+    link.symlink_to(real)
+
+    with pytest.raises(ServiceValidationError) as err:
+        await async_file_attachment(hass, str(link))
+
+    assert err.value.translation_key == "file_not_allowed"
+    assert _placeholders(err)["folder"] == str(real.parent)
+
+
 async def test_file_symlink_out_of_folder(
     hass: HomeAssistant, www: Path, tmp_path: Path
 ) -> None:
@@ -265,7 +309,8 @@ async def test_file_symlink_out_of_folder(
     with pytest.raises(ServiceValidationError) as err:
         await async_file_attachment(hass, str(www / "link.jpg"))
 
-    # The link leads into the configuration folder itself.
+    # The link leads into the configuration folder itself. The folder of
+    # the link is allowed, so the text names the one it leads to.
     assert err.value.translation_key == "file_not_allowed_protected"
     assert _placeholders(err)["folder"] == str(tmp_path)
 

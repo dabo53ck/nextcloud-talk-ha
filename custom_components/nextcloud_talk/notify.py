@@ -150,8 +150,9 @@ class NextcloudTalkNotifyEntity(NotifyEntity):
         """Translate an API error for the action that caused it.
 
         With ``about_message``, "not found" most likely means a wrong
-        message ID, which is an input error. ``before_sending`` marks errors
-        from reading the account, before anything was sent.
+        message ID, so it becomes an input error that talks about the
+        message. ``before_sending`` marks errors from reading
+        the account, before anything was sent.
 
         The reason of the error is English and technical, so the texts
         leave it out and it goes to the log instead.
@@ -166,6 +167,8 @@ class NextcloudTalkNotifyEntity(NotifyEntity):
         if isinstance(err, NextcloudTalkBadRequestError):
             keys = _BAD_REQUEST_KEYS if err.status is None else _SERVER_BAD_REQUEST_KEYS
             translation_key = keys.get(err.error, translation_key)
+        if about_message and translation_key == "not_found":
+            translation_key = "message_not_found"
         level = logging.WARNING if translation_key in _DETAILS_IN_LOG else logging.DEBUG
         _LOGGER.log(level, "Request for %s failed: %s", self.entity_id, err)
         by_user = isinstance(err, _INPUT_ERRORS) or (

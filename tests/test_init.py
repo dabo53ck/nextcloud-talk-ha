@@ -28,6 +28,7 @@ from .conftest import (
     CLOUD_USER,
     ENTRY_DATA,
     ENTRY_ID,
+    ENTRY_MINOR_VERSION,
     ENTRY_TITLE,
     SUBENTRY_ID,
     TALK_ROOM,
@@ -353,6 +354,36 @@ async def test_remove_keeps_typed_in_password(
         entry_id=ENTRY_ID,
     )
     await setup_integration(hass, entry)
+
+    await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert _calls(aioclient_mock, "DELETE") == []
+
+
+@pytest.mark.parametrize("created", [True, False])
+async def test_migrate_keeps_browser_password(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, created: bool
+) -> None:
+    """Entries of version 1.1 no longer delete their app password.
+
+    They marked a browser password as made by Home Assistant, though the
+    browser may hand back one that is also used elsewhere.
+    """
+    mock_account(aioclient_mock)
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title=ENTRY_TITLE,
+        data=_entry_data(**{CONF_APP_PASSWORD_CREATED: created}),
+        entry_id=ENTRY_ID,
+        minor_version=1,
+    )
+    await setup_integration(hass, entry)
+
+    assert entry.state is ConfigEntryState.LOADED
+    assert entry.version == 1
+    assert entry.minor_version == ENTRY_MINOR_VERSION
+    assert entry.data == _entry_data(**{CONF_APP_PASSWORD_CREATED: False})
 
     await hass.config_entries.async_remove(entry.entry_id)
     await hass.async_block_till_done()

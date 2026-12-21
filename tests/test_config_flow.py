@@ -15,6 +15,7 @@ from homeassistant.config_entries import (
     SOURCE_REAUTH,
     SOURCE_USER,
     ConfigEntryState,
+    FlowType,
     SubentryFlowResult,
 )
 from homeassistant.const import CONF_TOKEN, CONF_URL, CONF_USERNAME, CONF_VERIFY_SSL
@@ -25,6 +26,7 @@ from homeassistant.helpers import issue_registry as ir
 
 from custom_components.nextcloud_talk.api import (
     NextcloudTalkBruteForceError,
+    NextcloudTalkConnectionError,
     NextcloudTalkError,
     NextcloudTalkForbiddenError,
     NextcloudTalkInvalidResponseError,
@@ -103,9 +105,20 @@ OTHER_ACCOUNT: dict[str, Any] = {"next_step_id": "other_account"}
 
 @pytest.fixture
 def mock_setup_entry() -> Generator[AsyncMock]:
-    """Keep a created entry from setting itself up."""
+    """Keep a created entry from setting itself up.
+
+    Its stand-in client knows no conversations, which is enough for the
+    dialog that opens after the setup.
+    """
+
+    async def setup(hass: HomeAssistant, entry: MockConfigEntry) -> bool:
+        client = MagicMock()
+        client.async_get_rooms = AsyncMock(return_value=[])
+        entry.runtime_data = MagicMock(client=client)
+        return True
+
     with patch(
-        "custom_components.nextcloud_talk.async_setup_entry", return_value=True
+        "custom_components.nextcloud_talk.async_setup_entry", side_effect=setup
     ) as mock:
         yield mock
 
@@ -303,12 +316,97 @@ async def test_browser_sign_in(
         CONF_USERNAME: LOGIN_NAME,
         CONF_APP_PASSWORD: BROWSER_PASSWORD,
         CONF_USER_ID: USER_ID,
-        CONF_APP_PASSWORD_CREATED: True,
+        # The browser may hand back an app password used elsewhere too.
+        CONF_APP_PASSWORD_CREATED: False,
     }
     assert result["result"].unique_id is None
+    assert result["result"].minor_version == 2
     assert len(mock_setup_entry.mock_calls) == 1
-    # The password is now in use: nothing was deleted.
     assert _revoked(aioclient_mock) == 0
+    # The dialog to add the first conversation opens right away.
+    flow_type, flow_id = result["next_flow"]
+    assert flow_type is FlowType.CONFIG_SUBENTRIES_FLOW
+    assert hass.config_entries.subentries.async_get(flow_id)["step_id"] == "person_only"
+
+
+async def test_setup_opens_add_conversation(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """The dialog to add a conversation follows the setup.
+
+    The account is in conversations already, so both ways are offered.
+    """
+    mock_status(aioclient_mock)
+    mock_account(aioclient_mock)
+
+    result = await _start(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], MANUAL_INPUT
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], USE_ACCOUNT
+    )
+    await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    entry = result["result"]
+    assert entry.state is ConfigEntryState.LOADED
+    flow_type, flow_id = result["next_flow"]
+    assert flow_type is FlowType.CONFIG_SUBENTRIES_FLOW
+    flow = hass.config_entries.subentries.async_get(flow_id)
+    assert flow["handler"] == (entry.entry_id, SUBENTRY_TYPE_CONVERSATION)
+    assert flow["step_id"] == "user"
+
+
+@pytest.mark.parametrize(
+    ("rooms", "loaded", "logged"),
+    [
+        (NextcloudTalkConnectionError("no answer"), True, False),
+        (RuntimeError("unexpected"), True, True),
+        ([], False, False),
+    ],
+    ids=["offline", "unexpected_error", "not_loaded"],
+)
+async def test_setup_without_add_conversation(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    caplog: pytest.LogCaptureFixture,
+    rooms: Exception | list[Room],
+    loaded: bool,
+    logged: bool,
+) -> None:
+    """When no conversation can be added yet, the setup simply ends."""
+
+    async def setup(hass: HomeAssistant, entry: MockConfigEntry) -> bool:
+        client = MagicMock()
+        if isinstance(rooms, Exception):
+            client.async_get_rooms = AsyncMock(side_effect=rooms)
+        else:
+            client.async_get_rooms = AsyncMock(return_value=rooms)
+        entry.runtime_data = MagicMock(client=client)
+        return loaded
+
+    mock_status(aioclient_mock)
+    mock_account(aioclient_mock)
+    with patch("custom_components.nextcloud_talk.async_setup_entry", side_effect=setup):
+        result = await _start(hass)
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], MANUAL_INPUT
+        )
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], USE_ACCOUNT
+        )
+        await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result.get("next_flow") is None
+    assert hass.config_entries.subentries.async_progress() == []
+    assert (
+        _logged(
+            caplog, logging.ERROR, "Could not open the dialog to add a conversation"
+        )
+        is logged
+    )
 
 
 async def test_confirm_other_account(
@@ -317,7 +415,7 @@ async def test_confirm_other_account(
     mock_setup_entry: AsyncMock,
     fast_poll: None,
 ) -> None:
-    """The wrong account: back to the start, its new app password deleted."""
+    """The wrong account: back to the start, its browser password kept."""
     mock_status(aioclient_mock)
     mock_login(aioclient_mock, GRANTED)
     mock_account(aioclient_mock)
@@ -339,7 +437,7 @@ async def test_confirm_other_account(
         if key.description and "suggested_value" in key.description
     }
     assert suggested == {CONF_URL: "cloud.example.com", CONF_VERIFY_SSL: False}
-    assert _revoked(aioclient_mock) == 1
+    assert _revoked(aioclient_mock) == 0
     assert not hass.config_entries.async_entries(DOMAIN)
 
     # Signing in again starts a new browser sign-in.
@@ -353,7 +451,7 @@ async def test_confirm_other_account(
         result["flow_id"], USE_ACCOUNT
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert _revoked(aioclient_mock) == 1
+    assert _revoked(aioclient_mock) == 0
 
 
 async def test_confirm_other_account_after_manual_sign_in(
@@ -940,7 +1038,7 @@ async def test_address_suggested_again(
     ],
     ids=["missing", "disabled", "too_old"],
 )
-async def test_talk_unavailable_deletes_browser_password(
+async def test_talk_unavailable_keeps_browser_password(
     hass: HomeAssistant,
     aioclient_mock: AiohttpClientMocker,
     fast_poll: None,
@@ -949,7 +1047,7 @@ async def test_talk_unavailable_deletes_browser_password(
     error: str,
     placeholders: str | None,
 ) -> None:
-    """Without Talk the browser password is deleted again."""
+    """Without Talk the form asks again; the browser password stays."""
     mock_status(aioclient_mock)
     mock_login(aioclient_mock, GRANTED)
     aioclient_mock.get(CLOUD_USER, json=load_fixture("user.json"))
@@ -962,7 +1060,7 @@ async def test_talk_unavailable_deletes_browser_password(
     assert result["errors"] == {"base": error}
     if placeholders is not None:
         assert result["description_placeholders"] == {"talk_version": placeholders}
-    assert _revoked(aioclient_mock) == 1
+    assert _revoked(aioclient_mock) == 0
 
 
 async def test_browser_password_rejected(
@@ -983,7 +1081,7 @@ async def test_browser_password_rejected(
 async def test_account_unexpected_error(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, fast_poll: None
 ) -> None:
-    """An unexpected error while reading the account deletes the password."""
+    """An unexpected error while reading the account shows a form error."""
     mock_status(aioclient_mock)
     mock_login(aioclient_mock, GRANTED)
 
@@ -991,7 +1089,7 @@ async def test_account_unexpected_error(
         result = await _browser_sign_in(hass)
 
     assert result["errors"] == {"base": "unknown"}
-    assert _revoked(aioclient_mock) == 1
+    assert _revoked(aioclient_mock) == 0
 
 
 async def test_delete_unused_password_fails(
@@ -999,16 +1097,21 @@ async def test_delete_unused_password_fails(
 ) -> None:
     """When deleting the unused password fails, the flow goes on anyway."""
     mock_status(aioclient_mock)
-    aioclient_mock.post(LOGIN_FLOW, json=load_fixture("login_flow_init.json"))
-    aioclient_mock.post(LOGIN_FLOW_POLL, **GRANTED)
+    mock_swap(aioclient_mock)
+    mock_account(aioclient_mock)
     aioclient_mock.delete(APP_PASSWORD_URL, exc=aiohttp.ClientConnectionError())
-    aioclient_mock.get(CLOUD_USER, json=load_fixture("user.json"))
-    aioclient_mock.get(CAPABILITIES, json=load_fixture("capabilities_no_talk.json"))
-    aioclient_mock.get(TALK_ROOM, status=404, json=ocs([], 404))
 
-    result = await _browser_sign_in(hass)
+    result = await _start(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], MANUAL_INPUT
+    )
+    assert result["step_id"] == "confirm"
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], OTHER_ACCOUNT
+    )
 
-    assert result["errors"] == {"base": "talk_missing"}
+    assert result["step_id"] == "user"
+    assert result["errors"] == {}
     assert _revoked(aioclient_mock) == 1
 
 
@@ -1028,7 +1131,7 @@ async def test_already_configured(
 
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "already_configured"
-    assert _revoked(aioclient_mock) == 1
+    assert _revoked(aioclient_mock) == 0
 
 
 async def test_already_configured_while_confirming(
@@ -1052,7 +1155,34 @@ async def test_already_configured_while_confirming(
 
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "already_configured"
-    assert _revoked(aioclient_mock) == 1
+    assert _revoked(aioclient_mock) == 0
+
+
+async def test_already_configured_while_confirming_manual(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """The app password swapped for the account password goes again."""
+    mock_status(aioclient_mock)
+    mock_swap(aioclient_mock)
+    mock_account(aioclient_mock)
+    aioclient_mock.delete(APP_PASSWORD_URL, json=ocs([]))
+
+    result = await _start(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], MANUAL_INPUT
+    )
+    assert result["step_id"] == "confirm"
+    mock_config_entry.add_to_hass(hass)
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], USE_ACCOUNT
+    )
+
+    assert result["reason"] == "already_configured"
+    [revoke] = [call for call in aioclient_mock.mock_calls if call[0] == "DELETE"]
+    assert revoke[3]["Authorization"] == _basic_auth(SWAPPED_PASSWORD)
 
 
 async def test_other_account_on_same_server(
@@ -1075,10 +1205,15 @@ async def test_other_account_on_same_server(
     assert result["step_id"] == "confirm"
 
 
-async def test_cancel_deletes_browser_password(
+async def test_cancel_keeps_browser_password(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, fast_poll: None
 ) -> None:
-    """Closing the dialog before the entry exists deletes the password."""
+    """Closing the dialog leaves the browser password alone.
+
+    The alternative sign-in in the browser hands back an app password that
+    already exists. Home Assistant cannot tell it from a new one, and it may
+    be in use elsewhere.
+    """
     mock_status(aioclient_mock)
     mock_login(aioclient_mock, GRANTED)
     mock_account(aioclient_mock)
@@ -1089,7 +1224,7 @@ async def test_cancel_deletes_browser_password(
     hass.config_entries.flow.async_abort(result["flow_id"])
     await hass.async_block_till_done(wait_background_tasks=True)
 
-    assert _revoked(aioclient_mock) == 1
+    assert _revoked(aioclient_mock) == 0
 
 
 async def test_already_configured_keeps_shared_password(
@@ -1169,10 +1304,7 @@ async def test_reauth_wrong_account_keeps_shared_password(
 async def test_cancel_right_after_browser_approval(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, fast_poll: None
 ) -> None:
-    """Closing the dialog before the account check deletes the password too.
-
-    Nextcloud has created it as soon as the person allowed access.
-    """
+    """Closing the dialog before the account check deletes nothing either."""
     mock_status(aioclient_mock)
     mock_login(aioclient_mock, GRANTED)
 
@@ -1187,7 +1319,7 @@ async def test_cancel_right_after_browser_approval(
     hass.config_entries.flow.async_abort(result["flow_id"])
     await hass.async_block_till_done(wait_background_tasks=True)
 
-    assert _revoked(aioclient_mock) == 1
+    assert _revoked(aioclient_mock) == 0
     assert _calls(aioclient_mock, "GET", CLOUD_USER) == 0
 
 
@@ -1266,7 +1398,7 @@ async def test_reauth_browser(
     assert mock_config_entry.data == {
         **ENTRY_DATA,
         CONF_APP_PASSWORD: BROWSER_PASSWORD,
-        CONF_APP_PASSWORD_CREATED: True,
+        CONF_APP_PASSWORD_CREATED: False,
     }
     assert mock_config_entry.state is ConfigEntryState.LOADED
     # Setup, account check, setup after the reload.
@@ -1366,8 +1498,8 @@ async def test_reauth_wrong_account(
 ) -> None:
     """Another account would lose the conversations: the form asks again.
 
-    The browser password of the other account is deleted. The flow stays
-    open, so signing in again is still offered.
+    The browser password of the other account stays. The flow stays open,
+    so signing in again is still offered.
     """
     mock_config_entry.add_to_hass(hass)
     mock_login(aioclient_mock, GRANTED)
@@ -1387,7 +1519,7 @@ async def test_reauth_wrong_account(
         "name": ENTRY_TITLE,
     }
     assert mock_config_entry.data == ENTRY_DATA
-    assert _revoked(aioclient_mock) == 1
+    assert _revoked(aioclient_mock) == 0
 
     # Signing in with the right account then works.
     aioclient_mock.clear_requests()
