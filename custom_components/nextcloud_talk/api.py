@@ -1,9 +1,9 @@
 """Client for Nextcloud and its chat app Talk.
 
 Kept free of Home Assistant imports (only aiohttp, yarl and the standard
-library), so it can move into its own package later. Receiving messages is
-not part of version 1; the transport, the room list and the message parser
-are shaped so that it can be added without changing what exists.
+library), so it can move into its own package later. New messages come in
+by long polling, as in the Talk web app: one request per conversation that
+Talk answers as soon as something new arrives.
 
 The caller owns the aiohttp session. Home Assistant passes one with
 ``aiohttp.DummyCookieJar()``: Nextcloud opens a PHP session on every request
@@ -56,6 +56,8 @@ from .const import (
     DEFAULT_ATTACHMENT_FOLDER,
     DEFAULT_MAX_LENGTH,
     LOGIN_FLOW_DEVICE_NAME,
+    POLL_GRACE,
+    POLL_TIMEOUT,
     REQUEST_TIMEOUT,
     REQUIRED_TALK_FEATURES,
     UPLOAD_TIMEOUT,
@@ -79,6 +81,11 @@ _ROOM_LIST_PARAMS: Final = {"includeLastMessage": "false", "noStatusUpdate": "1"
 # with 404, and an unknown token on GET /room/{token} even counts as a
 # brute-force attempt, so tokens are checked before they go into a URL.
 _TOKEN_RE: Final = re.compile(r"[a-z0-9]{4,30}")
+
+# Placeholders in a message text, such as {mention-user1} or {file}.
+_PLACEHOLDER_RE: Final = re.compile(r"\{([A-Za-z0-9_-]+)\}")
+# Left behind where a mention was dropped from the middle of a text.
+_DOUBLE_SPACE_RE: Final = re.compile(r" {2,}")
 
 # One part of a host name: letters, digits and hyphens, not at either end.
 # Underscores too, as Docker names containers like "nextcloud_app".
@@ -255,6 +262,14 @@ class NextcloudTalkTimeoutError(NextcloudTalkConnectionError):
     """Nextcloud did not answer in time."""
 
     _translation_key = "timeout"
+
+
+class NextcloudTalkConnectFailedError(NextcloudTalkConnectionError):
+    """No connection to Nextcloud could be opened (DNS, refused connection).
+
+    The request was never sent, so even a post can safely be tried again.
+    After a timeout or a dropped connection it may have arrived.
+    """
 
 
 class NextcloudTalkSSLError(NextcloudTalkConnectionError):
@@ -838,7 +853,10 @@ class ChatMessage:
     """One chat message (also file and system messages).
 
     ``message`` is Talk's text with placeholders such as ``{file}``;
-    ``reference_id`` is None when the sender gave none.
+    ``parameters`` holds what they stand for (``text()`` fills them in).
+    ``reference_id`` is None when the sender gave none. ``parent`` is the
+    message this one quotes, or for a reaction the message reacted to; its
+    own parent is not kept. ``reactions`` counts the reactions per emoji.
     """
 
     id: int
@@ -851,9 +869,12 @@ class ChatMessage:
     message_type: str
     system_message: str
     reference_id: str | None
+    parameters: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
+    parent: ChatMessage | None = None
+    reactions: Mapping[str, int] = field(default_factory=dict)
 
     @classmethod
-    def from_api(cls, data: Any) -> ChatMessage | None:
+    def from_api(cls, data: Any, *, with_parent: bool = True) -> ChatMessage | None:
         """Parse one message; None if it has no id."""
         if not isinstance(data, Mapping):
             return None
@@ -871,7 +892,70 @@ class ChatMessage:
             message_type=_as_str(data.get("messageType")) or "",
             system_message=_as_str(data.get("systemMessage")) or "",
             reference_id=_as_str(data.get("referenceId")),
+            parameters=_message_parameters(data.get("messageParameters")),
+            parent=cls.from_api(data.get("parent"), with_parent=False)
+            if with_parent
+            else None,
+            reactions=_reaction_counts(data.get("reactions")),
         )
+
+    def text(self, *, leave_out_user: str | None = None) -> str:
+        """The text with its placeholders filled in, as Talk shows it.
+
+        Mentions become "@" and the name, files their file name, anything
+        else its name. A mention of ``leave_out_user`` (a user ID) is
+        dropped, so a question to the account reads like plain text.
+        """
+
+        def _fill(match: re.Match[str]) -> str:
+            key = match.group(1)
+            parameter = self.parameters.get(key)
+            if parameter is None:
+                return match.group(0)
+            name = _as_str(parameter.get("name")) or ""
+            if key.startswith("mention-"):
+                if (
+                    leave_out_user is not None
+                    and parameter.get("type") == "user"
+                    and _as_str(parameter.get("id")) == leave_out_user
+                ):
+                    return ""
+                return f"@{name}" if name else ""
+            return name
+
+        text = _PLACEHOLDER_RE.sub(_fill, self.message)
+        return _DOUBLE_SPACE_RE.sub(" ", text).strip() if leave_out_user else text
+
+    def mentions_user(self, user_id: str) -> bool:
+        """Whether the message mentions the user with this ID."""
+        return any(
+            key.startswith("mention-")
+            and parameter.get("type") == "user"
+            and _as_str(parameter.get("id")) == user_id
+            for key, parameter in self.parameters.items()
+        )
+
+
+def _message_parameters(value: Any) -> dict[str, Mapping[str, Any]]:
+    """The ``messageParameters`` of a message; Talk sends [] when empty."""
+    if not isinstance(value, Mapping):
+        return {}
+    return {
+        key: parameter
+        for key, parameter in value.items()
+        if isinstance(key, str) and isinstance(parameter, Mapping)
+    }
+
+
+def _reaction_counts(value: Any) -> dict[str, int]:
+    """The ``reactions`` of a message: emoji and how many reacted with it."""
+    if not isinstance(value, Mapping):
+        return {}
+    return {
+        emoji: count
+        for emoji, raw in value.items()
+        if isinstance(emoji, str) and (count := _as_int(raw) or 0) > 0
+    }
 
 
 @dataclass(frozen=True, slots=True)
@@ -1174,6 +1258,15 @@ async def _async_send(
             "%s %s: no answer in %.2f s", method, label, time.monotonic() - start
         )
         raise NextcloudTalkTimeoutError("No answer in time") from err
+    except aiohttp.ClientConnectorError as err:
+        _LOGGER.debug(
+            "%s %s: no connection after %.2f s: %s",
+            method,
+            label,
+            time.monotonic() - start,
+            type(err).__name__,
+        )
+        raise NextcloudTalkConnectFailedError(_describe(err)) from err
     except aiohttp.ClientError as err:
         _LOGGER.debug(
             "%s %s failed after %.2f s: %s",
@@ -2069,6 +2162,22 @@ class NextcloudTalkClient:
         Leaves the read marker, the account's online status and its
         notifications as they are. ``limit`` is capped at 200 by Talk.
         """
+        messages, _ = await self._async_history(token, limit)
+        return messages
+
+    async def async_get_newest_message_id(self, token: str) -> int:
+        """ID of the newest message of a conversation; 0 if it has none.
+
+        Talk hides some messages from the account, so the newest one can be
+        missing from the list; Talk still names it in a header.
+        """
+        messages, last_given = await self._async_history(token, 1)
+        return max([last_given or 0, *(message.id for message in messages)])
+
+    async def _async_history(
+        self, token: str, limit: int
+    ) -> tuple[list[ChatMessage], int | None]:
+        """The newest messages, and the ID of the last one Talk looked at."""
         token = _checked_token(token)
         params = {
             "lookIntoFuture": "0",
@@ -2085,16 +2194,69 @@ class NextcloudTalkClient:
             "GET", f"{_TALK_CHAT}/{token}", label=label, params=params
         )
         if answer.status == 304:
-            return []  # no messages at all
+            return [], None  # no messages at all
         self._check(answer, label)
         data = self._data(answer, label)
         if not isinstance(data, list):
             raise NextcloudTalkInvalidResponseError(f"{label}: not a list")
-        return [
+        messages = [
             chat_message
             for item in data
             if (chat_message := ChatMessage.from_api(item)) is not None
         ]
+        return messages, _as_int(answer.headers.get("X-Chat-Last-Given"))
+
+    async def async_wait_for_messages(
+        self, token: str, last_known_id: int, *, wait: int = POLL_TIMEOUT
+    ) -> tuple[list[ChatMessage], int]:
+        """Wait for messages newer than ``last_known_id`` (long polling).
+
+        Talk answers as soon as something new arrives, or after ``wait``
+        seconds (at most 30) with nothing. Returns the new messages, oldest
+        first, and the ID to wait from next time. Talk sets the read marker
+        of the account, as a Talk app does for an open chat, so people see
+        that Home Assistant got their message; the online status of the
+        account stays as it is.
+        """
+        token = _checked_token(token)
+        wait = min(max(0, wait), POLL_TIMEOUT)
+        params = {
+            "lookIntoFuture": "1",
+            "lastKnownMessageId": str(max(0, last_known_id)),
+            "timeout": str(wait),
+            "limit": "100",
+            "noStatusUpdate": "1",
+        }
+        label = "wait for messages"
+        answer = await self._request(
+            "GET",
+            f"{_TALK_CHAT}/{token}",
+            label=label,
+            params=params,
+            request_timeout=wait + POLL_GRACE,
+        )
+        if answer.status == 304:
+            return [], last_known_id  # nothing new in time
+        self._check(answer, label)
+        data = self._data(answer, label)
+        if not isinstance(data, list):
+            raise NextcloudTalkInvalidResponseError(f"{label}: not a list")
+        messages = sorted(
+            (
+                chat_message
+                for item in data
+                if (chat_message := ChatMessage.from_api(item)) is not None
+            ),
+            key=lambda chat_message: chat_message.id,
+        )
+        # Talk names the last message it looked at, which can be newer than
+        # the last one it returned (messages the account may not see).
+        next_id = max(
+            last_known_id,
+            _as_int(answer.headers.get("X-Chat-Last-Given")) or 0,
+            *(chat_message.id for chat_message in messages),
+        )
+        return messages, next_id
 
     async def async_get_message(self, token: str, message_id: int) -> ChatMessage:
         """Return one message of a conversation.

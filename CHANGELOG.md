@@ -6,6 +6,21 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Receive messages and reactions.** When you add a conversation, or later
+  with the gear button next to it, choose what Home Assistant does with its
+  new messages: only send, report them, or report them and let Assist
+  answer. Reported messages and reactions update an event entity of the
+  conversation and fire the event `nextcloud_talk_event`. Conversations you
+  added before only send, as until now.
+- **Assist answers in Talk.** It replies to each message in a one-to-one
+  chat, and in a group chat to messages that @-mention the Home Assistant
+  account. Public conversations never get Assist. You choose the assistant
+  and, in a one-to-one chat, the person who writes there.
+- Diagnostics show what each conversation does with messages and whether
+  receiving works.
+
 ## [v0.1.0-rc.2] - 2026-12-21
 
 ### Changed

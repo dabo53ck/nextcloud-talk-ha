@@ -31,6 +31,12 @@ LOGIN_FLOW_TIMEOUT: Final = 20 * 60
 REQUEST_TIMEOUT: Final = 30
 UPLOAD_TIMEOUT: Final = 120
 
+# Seconds Talk keeps a request for new messages open when nothing comes in.
+# Talk caps the wait at 30 seconds (its docs say 60, its code says 30).
+POLL_TIMEOUT: Final = 30
+# Extra seconds on top of POLL_TIMEOUT before the request counts as lost.
+POLL_GRACE: Final = 15
+
 # Longest chat message Talk accepts when the server does not say
 # (capability config.chat.max-length, fixed at 32000 since Nextcloud 16).
 DEFAULT_MAX_LENGTH: Final = 32000
@@ -59,6 +65,36 @@ SUBENTRY_TYPE_CONVERSATION: Final = "conversation"
 # Subentry data key: the conversation is on another Nextcloud server
 # (federated) and takes no files. Older subentries do not have the key.
 CONF_FEDERATED: Final = "federated"
+
+# Subentry data keys for incoming messages. Subentries from before do not
+# have them and stay "send only", so reading uses .get() with that default.
+CONF_MESSAGES: Final = "messages"
+MESSAGES_SEND_ONLY: Final = "send_only"
+MESSAGES_EVENTS: Final = "events"
+MESSAGES_ASSIST: Final = "assist"
+MESSAGES_MODES: Final = (MESSAGES_SEND_ONLY, MESSAGES_EVENTS, MESSAGES_ASSIST)
+# ID of the Assist pipeline that answers; missing means the preferred one,
+# so a change of the preferred assistant applies without reconfiguring.
+CONF_ASSISTANT: Final = "assistant"
+# Person entity of whoever writes in a one-to-one chat (optional). Assist
+# then acts as that person's user, which the logbook shows.
+CONF_PERSON: Final = "person"
+
+# Assist only answers messages at most this many seconds old, so that a
+# backlog after an outage does not switch lights hours later.
+ASSIST_MAX_AGE: Final = 120
+
+# Event on the bus for every incoming message and reaction, and the event
+# types of the event entity of a conversation.
+EVENT_NEXTCLOUD_TALK: Final = f"{DOMAIN}_event"
+EVENT_TYPE_MESSAGE: Final = "message"
+EVENT_TYPE_REACTION: Final = "reaction"
+EVENT_TYPE_REACTION_REMOVED: Final = "reaction_removed"
+EVENT_TYPES: Final = (
+    EVENT_TYPE_MESSAGE,
+    EVENT_TYPE_REACTION,
+    EVENT_TYPE_REACTION_REMOVED,
+)
 
 # Seconds between two checks while Nextcloud cannot be reached. Each check
 # is one signed-in request; the checks stop once Nextcloud answers.

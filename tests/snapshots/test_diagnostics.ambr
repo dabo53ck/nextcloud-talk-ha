@@ -13,28 +13,45 @@
       'subentries': list([
         dict({
           'archived': False,
+          'assistant_chosen': True,
           'can_post': True,
           'can_react': True,
           'federated': False,
           'found': True,
           'lobby_state': 0,
+          'messages': 'assist',
           'participant_type': 1,
           'permissions': 510,
+          'person_chosen': True,
           'read_only': False,
+          'receiving': dict({
+            'last_error': None,
+            'running': True,
+          }),
           'type': 'one_to_one',
         }),
         dict({
+          'assistant_chosen': False,
           'found': False,
+          'messages': 'events',
+          'person_chosen': False,
+          'receiving': dict({
+            'last_error': 'not_found',
+            'running': True,
+          }),
         }),
         dict({
           'archived': False,
+          'assistant_chosen': False,
           'can_post': True,
           'can_react': True,
           'federated': False,
           'found': True,
           'lobby_state': 0,
+          'messages': 'send_only',
           'participant_type': 1,
           'permissions': 510,
+          'person_chosen': False,
           'read_only': False,
           'type': 'group',
         }),
@@ -115,6 +132,31 @@
     }),
     'conversations': dict({
       'configured': 3,
+      'subentries': list([
+        dict({
+          'assistant_chosen': True,
+          'messages': 'assist',
+          'person_chosen': True,
+          'receiving': dict({
+            'last_error': None,
+            'running': False,
+          }),
+        }),
+        dict({
+          'assistant_chosen': False,
+          'messages': 'events',
+          'person_chosen': False,
+          'receiving': dict({
+            'last_error': None,
+            'running': False,
+          }),
+        }),
+        dict({
+          'assistant_chosen': False,
+          'messages': 'send_only',
+          'person_chosen': False,
+        }),
+      ]),
     }),
     'entry': dict({
       'data': dict({
@@ -146,6 +188,31 @@
     'conversations': dict({
       'configured': 3,
       'error': 'cannot_connect',
+      'subentries': list([
+        dict({
+          'assistant_chosen': True,
+          'messages': 'assist',
+          'person_chosen': True,
+          'receiving': dict({
+            'last_error': None,
+            'running': False,
+          }),
+        }),
+        dict({
+          'assistant_chosen': False,
+          'messages': 'events',
+          'person_chosen': False,
+          'receiving': dict({
+            'last_error': None,
+            'running': False,
+          }),
+        }),
+        dict({
+          'assistant_chosen': False,
+          'messages': 'send_only',
+          'person_chosen': False,
+        }),
+      ]),
     }),
     'entry': dict({
       'data': dict({

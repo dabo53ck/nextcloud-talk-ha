@@ -111,7 +111,8 @@
     "conversation": {
       "entry_type": "Conversation",
       "initiate_flow": {
-        "user": "Add conversation"
+        "user": "Add conversation",
+        "reconfigure": "Change messages and Assist"
       },
       "step": {
         "user": {
@@ -166,6 +167,28 @@
             "person": "The one-to-one chat is started with this person if it does not exist yet."
           },
           "submit": "Add"
+        },
+        "messages": {
+          "title": "Messages in {conversation}",
+          "description": "Home Assistant sends to this conversation. It can also report new messages and reactions, for example to start an automation, and let Assist answer.\n\nWith Assist, everyone in the conversation can control your home as far as Assist allows. In group chats, Assist answers only when someone @-mentions the Home Assistant account.",
+          "data": {
+            "messages": "New messages"
+          },
+          "data_description": {
+            "messages": "Reporting adds an event entity to the conversation and fires the event `nextcloud_talk_event`. Older messages are not reported."
+          }
+        },
+        "assistant": {
+          "title": "Assist in {conversation}",
+          "description": "Assist replies in the conversation to messages that are at most 2 minutes old, quoting the question. You set up assistants under **Settings → Voice assistants**.",
+          "data": {
+            "assistant": "Assistant",
+            "person": "Who writes here?"
+          },
+          "data_description": {
+            "assistant": "Empty: the preferred assistant. Home Assistant uses its conversation agent, its language and its setting **Prefer handling commands locally**.",
+            "person": "Assist answers as if this person's Home Assistant user asked. Leave it empty if the person has no user."
+          }
         }
       },
       "error": {
@@ -179,8 +202,54 @@
         "entry_not_loaded": "The Nextcloud account is not connected right now. Check it under **Settings → Devices & services → Nextcloud Talk HA**: if it shows an error and offers no sign-in, select **Reload**. Then try again.",
         "already_configured": "This conversation is already added.",
         "cannot_connect": "Could not connect to Nextcloud. Try again later.",
-        "auth_failed": "Nextcloud no longer accepts the sign-in. Sign in again when Home Assistant asks you to, then add the conversation.",
-        "api_error": "Nextcloud reported an error. Try again later. Details are in the Home Assistant logs."
+        "auth_failed": "Nextcloud no longer accepts the sign-in. Sign in again when Home Assistant asks you to, then try again.",
+        "api_error": "Nextcloud reported an error. Try again later. Details are in the Home Assistant logs.",
+        "reconfigure_successful": "The conversation is changed.",
+        "federated_send_only": "Home Assistant only sends to conversations on another Nextcloud server. It gets no messages from them, so there is nothing to change here.",
+        "conversation_gone": "Home Assistant cannot find this conversation in Talk any more. It may have been deleted, or the account was removed from it."
+      }
+    }
+  },
+  "entity": {
+    "event": {
+      "message": {
+        "name": "Message",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "message": "Message",
+              "reaction": "Reaction",
+              "reaction_removed": "Reaction removed"
+            }
+          },
+          "message_id": {
+            "name": "Message ID"
+          },
+          "message": {
+            "name": "Text"
+          },
+          "from_home_assistant": {
+            "name": "From Home Assistant"
+          },
+          "reply_to": {
+            "name": "Reply to"
+          },
+          "reply_to_message": {
+            "name": "Quoted text"
+          },
+          "reaction": {
+            "name": "Reaction"
+          },
+          "user_id": {
+            "name": "User ID"
+          },
+          "user_name": {
+            "name": "User name"
+          },
+          "timestamp": {
+            "name": "Sent"
+          }
+        }
       }
     }
   },
@@ -192,6 +261,13 @@
         "public": "public group chat",
         "federated": "on another server",
         "other": "conversation"
+      }
+    },
+    "messages": {
+      "options": {
+        "send_only": "Only send",
+        "events": "Report messages and reactions",
+        "assist": "Report them and let Assist answer"
       }
     }
   },

@@ -16,8 +16,10 @@
 Home Assistant integration that sends messages, pictures and other files to
 [Nextcloud Talk](https://nextcloud.com/talk/) conversations. Each
 conversation becomes a notify entity, so each person or group chat gets
-only the messages meant for them. It sends from a normal Nextcloud account
-that you set up for Home Assistant, so Nextcloud needs no bot or extra app.
+only the messages meant for them. Conversations can also report new
+messages to Home Assistant, and Assist can answer them. It uses a normal
+Nextcloud account that you set up for Home Assistant, so Nextcloud needs no
+bot or extra app.
 
 > [!NOTE]
 > **Not affiliated** with or endorsed by Nextcloud GmbH. Nextcloud and
@@ -41,11 +43,14 @@ that you set up for Home Assistant, so Nextcloud needs no bot or extra app.
   emoji.
 - **Silent messages** without a push notification, **replies** to an earlier
   message, and Markdown such as **bold** text and lists.
+- **Messages and reactions as events:** a conversation can report new
+  messages and emoji reactions, for example to pause alerts when someone
+  reacts with 🔕.
+- **Chat with Assist:** Assist answers in one-to-one chats, and in group
+  chats when someone @-mentions the Home Assistant account.
 - **Repairs** when Nextcloud cannot be reached for a while or a conversation
   no longer exists.
 - English and German.
-
-Receiving messages and chatting with Assist are planned.
 
 ## Requirements
 
@@ -139,6 +144,10 @@ The list shows the conversations the Home Assistant account is in and may
 write to. Temporary conversations, such as those of calendar events or phone
 calls, do not appear.
 
+Next, Home Assistant asks what to do with new messages in the conversation.
+**Only send** is the default; see [Receiving messages](#receiving-messages)
+for the other choices.
+
 > [!TIP]
 > In group chats, Talk often notifies only about @-mentions. For a push
 > notification on every message, each person opens the conversation in Talk
@@ -147,6 +156,8 @@ calls, do not appear.
 ### Change or sign in again
 
 - **Reconfigure** on the entry changes the address or the certificate check.
+- The gear button next to a conversation (**Change messages and Assist**)
+  changes what Home Assistant does with its messages.
 - If Nextcloud no longer accepts the app password, for example because
   someone revoked it, **Settings → Devices & services** asks you to sign in
   again with the same account.
@@ -232,6 +243,81 @@ folder of its account in Nextcloud and shares them only with the
 conversation, never with a public link. They count against the storage of
 that account. Deleting a file there also removes it from the message.
 
+## Receiving messages
+
+Each conversation does one of three things with new messages. You choose
+when you add it, and can change it later with the gear button next to the
+conversation on the integration page (**Change messages and Assist**).
+
+| Choice | What happens |
+|---|---|
+| **Only send** (default) | Home Assistant does not read the conversation. |
+| **Report messages and reactions** | New messages and reactions update an event entity and fire an event, see [Events](#events). |
+| **Report them and let Assist answer** | The same, and Assist answers, see [Assist](#assist). |
+
+Home Assistant keeps one request per conversation open, and Nextcloud
+answers it as soon as something new arrives, or after 30 seconds with
+nothing. Messages from before Home Assistant started are not reported.
+After a short outage, Home Assistant reports what was written in between.
+Conversations on another Nextcloud server only send.
+
+### Events
+
+Each conversation that reports messages gets an event entity, for example
+`event.family_message`, and each message or reaction fires the event
+`nextcloud_talk_event`. Both have this data:
+
+| Field | Description |
+|---|---|
+| `type` | `message`, `reaction` or `reaction_removed`. The event entity calls it `event_type`. |
+| `message_id` | ID of the message. For a reaction, the message that got it. It matches the `message_id` in the response of *Send message*. |
+| `message` | Text of the message, with mentions as `@name`. |
+| `from_home_assistant` | `true` if Home Assistant sent the message, for example for a reaction to an alert. |
+| `reply_to`, `reply_to_message` | ID and text of the message that a new message replies to. |
+| `reaction` | The emoji. Empty for a removed reaction if Home Assistant had not seen the message since it started. |
+| `user_id`, `user_name` | Nextcloud user ID and name of the person who wrote or reacted. |
+| `timestamp` | When the message or reaction was sent, in UTC. |
+
+The event `nextcloud_talk_event` also has `entity_id`, the notify entity of
+the conversation, and `device_id`. Nothing from the Home Assistant account
+itself or from bots is reported, and neither are Talk's system messages. The
+state history does not keep the texts of the messages. If you set the
+conversation back to **Only send**, Home Assistant removes its event entity.
+
+### Assist
+
+With **Report them and let Assist answer**, Assist replies in the
+conversation:
+
+- In a one-to-one chat, it answers each message of the other person.
+- In a group chat, it answers only messages that @-mention the Home
+  Assistant account. A mention of everyone does not count.
+- It does not answer guests, files without a caption, or messages more than
+  2 minutes old, for example after an outage.
+- If someone replies to a message, an AI agent also gets the quoted text, so
+  you can reply "Who is that?" to a camera alert.
+
+After this choice, Home Assistant asks for two settings:
+
+- **Assistant:** one of the assistants under **Settings → Voice
+  assistants**. Left empty, the preferred one answers. Home Assistant uses
+  its conversation agent, its language and its setting **Prefer handling
+  commands locally**.
+- **Who writes here?** Only in one-to-one chats: Assist answers as if this
+  person's Home Assistant user asked. Leave it empty if the person has no
+  user.
+
+Each conversation is a device. Give that device an area, and Assist takes
+the area into account: "turn on the lights" then means the lights there. Assist is part of the default setup of Home Assistant;
+without it, the third choice does not appear.
+
+> [!WARNING]
+> Everyone who can write in the conversation can control your home through
+> Assist, as far as the entities exposed to Assist allow (**Settings → Voice
+> assistants → Expose**). Turn Assist on only in conversations with people
+> you trust. Public conversations, which anyone with the link can join,
+> never get Assist.
+
 ## Examples
 
 Replace the entity IDs with yours. They follow the name of the conversation,
@@ -291,6 +377,33 @@ message: |-
   🎞️ [Open the history](homeassistant://navigate/history)
 ```
 
+On the iPhone, the Talk app opens the `homeassistant://` link in the Home
+Assistant app. Talk in the browser and the Talk desktop app show it as plain
+text.
+
+Pause camera alerts for an hour when someone reacts to one of them with 🔕.
+Send the alerts with `reaction: "🔕"`, so the emoji is already under each
+alert and one tap is enough. The conversation must report messages.
+
+```yaml
+triggers:
+  - trigger: event
+    event_type: nextcloud_talk_event
+    event_data:
+      type: reaction
+      reaction: "🔕"
+      from_home_assistant: true
+      entity_id: notify.family
+actions:
+  - action: automation.turn_off
+    target:
+      entity_id: automation.garden_camera_alert
+  - delay: "01:00:00"
+  - action: automation.turn_on
+    target:
+      entity_id: automation.garden_camera_alert
+```
+
 ## When Nextcloud cannot be reached
 
 The integration starts even when Nextcloud is down, so your automations and
@@ -332,11 +445,23 @@ Talk again instead; the repair then goes away.
 - **"This Nextcloud accepts only 20 files in 10 minutes":** with Talk before
   version 24, Nextcloud limits how many files one account can share. Wait a
   few minutes.
+- **No events, or Assist does not answer:** check with the gear button next
+  to the conversation that it reports messages, and in a group chat
+  @-mention the Home Assistant account. Assist skips messages more than
+  2 minutes old, so the clocks of Home Assistant and Nextcloud must be
+  right. The diagnostics show for each conversation whether receiving works
+  and the last error.
+- **The integration does not load, or another Nextcloud Talk integration
+  stops working:** another custom integration uses the same domain
+  `nextcloud_talk`, and Home Assistant can load only one of them. Remove the
+  other one.
 - **Diagnostics:** the integration entry offers **Download diagnostics**.
   The file has the versions of Nextcloud and Talk, the Talk features the
-  integration uses, the connection state and the kind and permissions of each
-  conversation. It leaves out the address, the login name, the user ID, the
-  app password, the conversation tokens and the names of conversations.
+  integration uses, the connection state and, for each conversation, its
+  kind and permissions, what it does with messages and whether receiving
+  works. It leaves out the address, the login name, the user ID, the app
+  password, the conversation tokens, the names of conversations and the
+  assistant and person chosen for Assist.
 - **Debug logging:** enable it on the integration entry, or add
   `custom_components.nextcloud_talk: debug` under `logger:` → `logs:` in
   `configuration.yaml`. The log shows each request with its HTTP status and
@@ -347,12 +472,20 @@ Talk again instead; the repair then goes away.
 
 ## Known limitations
 
-- Files cannot be sent to conversations on another Nextcloud server
-  (federated conversations). Text works.
+- Conversations on another Nextcloud server (federated conversations) get
+  text but no files, and Home Assistant gets no messages from them.
+- If two Home Assistant instances use the same account and conversation,
+  both report each message and Assist answers twice.
+- Talk does not say which emoji was removed. Home Assistant works it out
+  from the reactions it saw before, so after a restart `reaction` can be
+  empty for `reaction_removed`.
 - Talk allows edits only up to 24 hours after sending.
 - The Talk app on the iPhone shows a preview box for the first `http` or
   `https` link of a message, and it cannot be turned off. Links with another
   scheme, such as `homeassistant://`, get no preview.
+- Talk in the browser and the Talk desktop app show links with a scheme
+  other than `http` or `https`, such as `homeassistant://`, as plain text.
+  The Talk app on the iPhone opens them.
 - Talk on the iPhone does not show headings (`#`) in bold, and bold and
   italic together do not work.
 

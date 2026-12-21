@@ -43,17 +43,29 @@ jobs:
           python-version: ${{ matrix.python }}
       # Never install both test packages: their fixtures overlap.
       - run: pip install "${{ matrix.ha_constraint }}" "${{ matrix.test_package }}" pytest-cov
-      # The test package patches habluetooth.util.recover_adapter in every
-      # test, and habluetooth 10 no longer has it. pip takes the newest
-      # habluetooth, so install the version Home Assistant pins for its
-      # Bluetooth integration instead.
+      # Packages pinned in the manifests of this Home Assistant version:
+      # - habluetooth: the test package patches
+      #   habluetooth.util.recover_adapter in every test, and habluetooth 10
+      #   no longer has it, so pip's newest version breaks every test.
+      # - Assist (assist_pipeline, conversation and what they depend on):
+      #   the test package does not bring their packages. hassio is in the
+      #   list because voice_support imports it without depending on it.
       - run: |
-          pip install "$(python - <<'EOF'
+          pip install $(python - <<'EOF'
           import importlib.util, json, pathlib
           root = pathlib.Path(importlib.util.find_spec("homeassistant").submodule_search_locations[0])
-          reqs = json.loads((root / "components/bluetooth/manifest.json").read_text())["requirements"]
-          print(next(r for r in reqs if r.startswith("habluetooth==")))
+          def manifest(domain):
+              return json.loads((root / "components" / domain / "manifest.json").read_text())
+          reqs = [r for r in manifest("bluetooth")["requirements"] if r.startswith("habluetooth==")]
+          todo, seen = ["assist_pipeline", "conversation", "hassio"], set()
+          while todo:
+              domain = todo.pop()
+              if domain not in seen:
+                  seen.add(domain)
+                  reqs += manifest(domain).get("requirements", [])
+                  todo += manifest(domain).get("dependencies", [])
+          print(" ".join(reqs))
           EOF
-          )"
+          )
       # Fails below the coverage floor in pyproject.toml (fail_under).
       - run: pytest --cov --cov-report=term-missing

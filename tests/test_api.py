@@ -29,6 +29,7 @@ from custom_components.nextcloud_talk.api import (
     NextcloudTalkBadRequestError,
     NextcloudTalkBruteForceError,
     NextcloudTalkClient,
+    NextcloudTalkConnectFailedError,
     NextcloudTalkConnectionError,
     NextcloudTalkEditTooOldError,
     NextcloudTalkError,
@@ -672,6 +673,46 @@ def test_client_rejects_bad_address(session: aiohttp.ClientSession) -> None:
     """A stored address that is not an address is a programming error."""
     with pytest.raises(ValueError):
         NextcloudTalkClient(session, "ftp://x", LOGIN_NAME, APP_PASSWORD)
+
+
+@pytest.mark.parametrize(
+    ("exc", "connect_failed"),
+    [
+        (
+            aiohttp.ClientConnectorError(
+                MagicMock(host="cloud.example.com", port=443, ssl=True),
+                socket.gaierror(-3, "Temporary failure in name resolution"),
+            ),
+            True,
+        ),
+        (
+            aiohttp.ClientConnectorError(
+                MagicMock(host="cloud.example.com", port=443, ssl=True),
+                OSError(111, "Connect call failed"),
+            ),
+            True,
+        ),
+        (aiohttp.ServerDisconnectedError(), False),
+        (aiohttp.ClientPayloadError("cut off"), False),
+        (TimeoutError(), False),
+    ],
+    ids=["dns", "refused", "disconnected", "payload", "timeout"],
+)
+async def test_connect_failed(
+    client: NextcloudTalkClient,
+    aioclient_mock: AiohttpClientMocker,
+    exc: Exception,
+    connect_failed: bool,
+) -> None:
+    """Only a connection that never opened says the request was not sent."""
+    aioclient_mock.post(f"{TALK_CHAT}/{TOKEN}", exc=exc)
+
+    with pytest.raises(NextcloudTalkConnectionError) as err:
+        await client.async_send_message(TOKEN, "Hi")
+
+    assert isinstance(err.value, NextcloudTalkConnectFailedError) is connect_failed
+    timeout = isinstance(exc, TimeoutError)
+    assert err.value.translation_key == ("timeout" if timeout else "cannot_connect")
 
 
 @pytest.mark.parametrize(
@@ -2055,7 +2096,8 @@ async def test_get_messages(
     ready_client: NextcloudTalkClient, aioclient_mock: AiohttpClientMocker
 ) -> None:
     """The newest messages are read without touching read state."""
-    aioclient_mock.get(f"{TALK_CHAT}/{TOKEN}", json=load_fixture("chat_history.json"))
+    history = load_fixture("chat_history.json")
+    aioclient_mock.get(f"{TALK_CHAT}/{TOKEN}", json=history)
 
     messages = await ready_client.async_get_messages(TOKEN, limit=500)
 
@@ -2072,6 +2114,7 @@ async def test_get_messages(
         message_type="comment",
         system_message="",
         reference_id=REFERENCE_FILE,
+        parameters=history["ocs"]["data"][0]["messageParameters"],
     )
     assert messages[2].system_message == "conversation_created"
     assert _call(aioclient_mock)[1].query["limit"] == "200"
@@ -2098,6 +2141,86 @@ async def test_get_messages_empty_and_broken(
     assert messages[0].reference_id is None
     with pytest.raises(NextcloudTalkInvalidResponseError):
         await client.async_get_messages(TOKEN)
+
+
+async def test_wait_for_messages(
+    client: NextcloudTalkClient, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """Long polling: new messages oldest first, and the ID to go on from.
+
+    Talk can name a newer last message than the newest it returned.
+    """
+    aioclient_mock.get(
+        f"{TALK_CHAT}/{TOKEN}",
+        side_effect=responses(
+            {
+                "status": 200,
+                "json": ocs([{"id": 9, "message": "b"}, {"id": 8, "message": "a"}]),
+                "headers": {"X-Chat-Last-Given": "12"},
+            },
+            {"status": 304},
+            {"status": 200, "json": ocs({})},
+        ),
+    )
+
+    messages, next_id = await client.async_wait_for_messages(TOKEN, 7, wait=99)
+
+    assert [m.id for m in messages] == [8, 9]
+    assert next_id == 12
+    query = _call(aioclient_mock)[1].query
+    assert query["lookIntoFuture"] == "1"
+    assert query["lastKnownMessageId"] == "7"
+    assert query["timeout"] == "30"
+    assert query["noStatusUpdate"] == "1"
+    assert await client.async_wait_for_messages(TOKEN, 12) == ([], 12)
+    with pytest.raises(NextcloudTalkInvalidResponseError):
+        await client.async_wait_for_messages(TOKEN, 12)
+
+
+async def test_newest_message_id(
+    client: NextcloudTalkClient, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """Talk names the newest message also when it shows none of them.
+
+    Some messages are hidden from the account, so the list can be empty
+    although the conversation has messages. Starting from 0 would report
+    old messages as new.
+    """
+    aioclient_mock.get(
+        f"{TALK_CHAT}/{TOKEN}",
+        side_effect=responses(
+            {"status": 200, "json": ocs([{"id": 41}])},
+            {"status": 200, "json": ocs([]), "headers": {"X-Chat-Last-Given": "42"}},
+            {"status": 304},
+        ),
+    )
+
+    assert await client.async_get_newest_message_id(TOKEN) == 41
+    assert await client.async_get_newest_message_id(TOKEN) == 42
+    assert await client.async_get_newest_message_id(TOKEN) == 0
+
+
+def test_message_text() -> None:
+    """Placeholders are filled in; a mention of the account can be left out."""
+    chat_message = ChatMessage.from_api(
+        {
+            "id": 1,
+            "message": "{mention-user1} see {file} and {unknown}, {mention-user2}",
+            "messageParameters": {
+                "mention-user1": {"type": "user", "id": "homeassistant", "name": "HA"},
+                "mention-user2": {"type": "user", "id": "sam"},
+                "file": {"type": "file", "name": "photo.jpg"},
+            },
+        }
+    )
+    assert chat_message is not None
+
+    assert chat_message.text() == "@HA see photo.jpg and {unknown}, "
+    assert chat_message.text(leave_out_user="homeassistant") == (
+        "see photo.jpg and {unknown},"
+    )
+    assert chat_message.mentions_user("homeassistant")
+    assert not chat_message.mentions_user("alex")
 
 
 async def test_get_message(

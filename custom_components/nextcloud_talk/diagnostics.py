@@ -1,10 +1,11 @@
 """Diagnostics for Nextcloud Talk.
 
 Left out: app password, login name, user ID, server address, conversation
-tokens (a public conversation's token is its guest link) and every name of
-an account or conversation. Kept: versions, the Talk features that matter
-here, whether Nextcloud can be reached and, per conversation, its kind and
-permissions.
+tokens (a public conversation's token is its guest link), every name of an
+account or conversation, and the assistant and person chosen for Assist.
+Kept: versions, the Talk features that matter here, whether Nextcloud can
+be reached and, per conversation, its kind, permissions, what Home
+Assistant does with its messages and whether receiving works.
 """
 
 from __future__ import annotations
@@ -12,14 +13,23 @@ from __future__ import annotations
 from typing import Any
 
 from homeassistant.components.diagnostics import REDACTED, async_redact_data
-from homeassistant.config_entries import ConfigEntryState
+from homeassistant.config_entries import ConfigEntryState, ConfigSubentry
 from homeassistant.const import CONF_TOKEN, CONF_URL, CONF_USERNAME
 from homeassistant.core import HomeAssistant
 from yarl import URL
 
 from .api import NextcloudTalkError, Room, TalkCapabilities
-from .const import CONF_APP_PASSWORD, CONF_USER_ID, SUBENTRY_TYPE_CONVERSATION
+from .const import (
+    CONF_APP_PASSWORD,
+    CONF_ASSISTANT,
+    CONF_MESSAGES,
+    CONF_PERSON,
+    CONF_USER_ID,
+    MESSAGES_SEND_ONLY,
+    SUBENTRY_TYPE_CONVERSATION,
+)
 from .models import NextcloudTalkConfigEntry
+from .receiver import ConversationReceiver
 
 TO_REDACT = {CONF_APP_PASSWORD, CONF_TOKEN, CONF_URL, CONF_USERNAME, CONF_USER_ID}
 
@@ -77,6 +87,12 @@ async def async_get_config_entry_diagnostics(
         "failed_checks": account.failed_checks,
         "last_error": account.last_error,
     }
+    # Also without Nextcloud: receiving problems matter most then.
+    subentries = [
+        _messages(subentry, data.receivers.get(subentry.subentry_id))
+        for subentry in conversations
+    ]
+    diagnostics["conversations"]["subentries"] = subentries
     if capabilities is None:
         return diagnostics
     diagnostics["server"] = _server(capabilities)
@@ -88,8 +104,11 @@ async def async_get_config_entry_diagnostics(
     by_token = {room.token: room for room in rooms}
     diagnostics["conversations"]["account_total"] = len(rooms)
     diagnostics["conversations"]["subentries"] = [
-        _conversation(by_token.get(subentry.data[CONF_TOKEN]), capabilities)
-        for subentry in conversations
+        {
+            **_conversation(by_token.get(subentry.data[CONF_TOKEN]), capabilities),
+            **messages,
+        }
+        for subentry, messages in zip(conversations, subentries, strict=True)
     ]
     return diagnostics
 
@@ -107,6 +126,24 @@ def _server(capabilities: TalkCapabilities) -> dict[str, Any]:
             feature: capabilities.has_feature(feature) for feature in RELEVANT_FEATURES
         },
     }
+
+
+def _messages(
+    subentry: ConfigSubentry, receiver: ConversationReceiver | None
+) -> dict[str, Any]:
+    """What Home Assistant does with the messages, and how receiving goes."""
+    result: dict[str, Any] = {
+        "messages": subentry.data.get(CONF_MESSAGES, MESSAGES_SEND_ONLY),
+        # Only whether they are set: a person entity can name someone.
+        "assistant_chosen": CONF_ASSISTANT in subentry.data,
+        "person_chosen": CONF_PERSON in subentry.data,
+    }
+    if receiver is not None:
+        result["receiving"] = {
+            "running": receiver.running,
+            "last_error": receiver.last_error,
+        }
+    return result
 
 
 def _conversation(room: Room | None, capabilities: TalkCapabilities) -> dict[str, Any]:

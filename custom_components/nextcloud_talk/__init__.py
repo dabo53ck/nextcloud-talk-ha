@@ -2,8 +2,10 @@
 
 One config entry per Nextcloud account that Home Assistant sends from.
 Every conversation is a subentry with its own device and notify entity
-(``notify.py``), so there is never a default target. The actions are
-registered once in ``async_setup`` (``services.py``), not per entry.
+(``notify.py``), so there is never a default target. Conversations that
+receive messages also get a receiver (``receiver.py``) and an event entity
+(``event.py``). The actions are registered once in ``async_setup``
+(``services.py``), not per entry.
 """
 
 from __future__ import annotations
@@ -18,13 +20,21 @@ from homeassistant.helpers.typing import ConfigType
 
 from .account import NextcloudTalkAccount
 from .api import NextcloudTalkClient, NextcloudTalkError
-from .const import CONF_APP_PASSWORD, CONF_APP_PASSWORD_CREATED, CONF_USER_ID, DOMAIN
+from .const import (
+    CONF_APP_PASSWORD,
+    CONF_APP_PASSWORD_CREATED,
+    CONF_FEDERATED,
+    CONF_USER_ID,
+    DOMAIN,
+    SUBENTRY_TYPE_CONVERSATION,
+)
 from .models import NextcloudTalkConfigEntry, NextcloudTalkData, async_create_session
+from .receiver import ConversationReceiver, receives_messages
 from .services import async_setup_services
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS: list[Platform] = [Platform.NOTIFY]
+PLATFORMS: list[Platform] = [Platform.EVENT, Platform.NOTIFY]
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -73,11 +83,13 @@ async def async_migrate_entry(
 async def async_setup_entry(
     hass: HomeAssistant, entry: NextcloudTalkConfigEntry
 ) -> None:
-    """Read the account, then set up one notify entity per conversation.
+    """Read the account, then set up the entities of every conversation.
 
     Without an answer from Nextcloud the entry loads anyway
     (``account.py``): its entities stay available and the actions report
     the outage, instead of Home Assistant skipping them without notice.
+    Receivers start once the entities exist; they wait for Nextcloud on
+    their own.
     """
     # Created inside the setup, the session is detached again when the
     # entry unloads or the setup fails.
@@ -89,6 +101,18 @@ async def async_setup_entry(
 
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+
+    for subentry_id, subentry in entry.subentries.items():
+        if (
+            subentry.subentry_type != SUBENTRY_TYPE_CONVERSATION
+            # Waiting for messages would go through the other server.
+            or subentry.data.get(CONF_FEDERATED, False)
+            or not receives_messages(subentry)
+        ):
+            continue
+        receiver = ConversationReceiver(hass, entry, account, subentry)
+        entry.runtime_data.receivers[subentry_id] = receiver
+        receiver.async_start()
 
 
 async def _async_update_listener(
@@ -109,7 +133,7 @@ async def _async_update_listener(
 async def async_unload_entry(
     hass: HomeAssistant, entry: NextcloudTalkConfigEntry
 ) -> None:
-    """Unload the notify entities; the session goes with the entry."""
+    """Unload the entities; receivers and the session go with the entry."""
     await hass.config_entries.async_unload_platforms_or_raise(entry, PLATFORMS)
 
 
