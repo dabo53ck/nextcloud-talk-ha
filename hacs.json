@@ -1,5 +1,5 @@
 {
-  "name": "Nextcloud Talk",
+  "name": "Nextcloud Talk HA",
   "homeassistant": "2026.11.0",
   "render_readme": true
 }

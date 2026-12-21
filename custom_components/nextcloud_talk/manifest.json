@@ -1,6 +1,6 @@
 {
   "domain": "nextcloud_talk",
-  "name": "Nextcloud Talk",
+  "name": "Nextcloud Talk HA",
   "categories": ["messaging_notifications.chat_apps"],
   "codeowners": ["@dabo53ck"],
   "config_flow": true,

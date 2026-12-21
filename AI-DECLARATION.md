@@ -16,7 +16,7 @@ This file follows the [AI Declaration Standard v0.1.2](https://ai-declaration.md
 
 ## Notes
 
-Nextcloud Talk is written with [Claude](https://claude.ai) through Claude Code. Claude writes most of the code, tests and documentation and asks the maintainer before decisions. The maintainer decides what gets built, reviews every change and tests it on a live Home Assistant instance before a release.
+Nextcloud Talk HA is written with [Claude](https://claude.ai) through Claude Code. Claude writes most of the code, tests and documentation and asks the maintainer before decisions. The maintainer decides what gets built, reviews every change and tests it on a live Home Assistant instance before a release.
 
 ### How AI is used
 

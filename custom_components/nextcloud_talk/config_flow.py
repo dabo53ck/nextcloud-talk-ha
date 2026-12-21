@@ -289,7 +289,7 @@ class NextcloudTalkConfigFlow(ConfigFlow, domain=DOMAIN):
         """Delete an app password that was made for this flow for nothing.
 
         Otherwise every cancelled attempt would leave a password called
-        "Home Assistant (Nextcloud Talk)" behind in the account's security
+        "Home Assistant (Nextcloud Talk HA)" behind in the account's security
         settings. A password an entry signs in with stays: the alternative
         sign-in in the browser hands back an existing app password instead
         of a new one.
