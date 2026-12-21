@@ -2,12 +2,23 @@
 
 from __future__ import annotations
 
+from collections.abc import Generator
+from unittest.mock import MagicMock, patch
+
 import aiohttp
+import pytest
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from syrupy.assertion import SnapshotAssertion
 
-from custom_components.nextcloud_talk.const import DOMAIN
+from custom_components.nextcloud_talk.const import (
+    CONF_ASSISTANT,
+    CONF_MESSAGES,
+    CONF_PERSON,
+    DOMAIN,
+    MESSAGES_ASSIST,
+    MESSAGES_EVENTS,
+)
 
 from .conftest import (
     APP_PASSWORD,
@@ -18,6 +29,7 @@ from .conftest import (
     ENTRY_MINOR_VERSION,
     ENTRY_TITLE,
     LOGIN_NAME,
+    SUBENTRY_ID,
     TALK_ROOM,
     TOKEN,
     TOKEN_GROUP,
@@ -33,10 +45,24 @@ from .ha_testing import (
 )
 
 SUBFOLDER_BASE = "https://cloud.example.com:8443/nextcloud"
+PIPELINE_ID = "01JPIPELINELOCAL0000000000"
+
+
+@pytest.fixture(autouse=True)
+def receiver_start() -> Generator[MagicMock]:
+    """Receivers are set up but do not wait for messages."""
+    with patch(
+        "custom_components.nextcloud_talk.receiver.ConversationReceiver.async_start"
+    ) as start:
+        yield start
 
 
 def _entry(url: str = ENTRY_DATA["url"]) -> MockConfigEntry:
-    """Entry with two conversations: one that exists, one deleted in Talk."""
+    """Entry with three conversations; one of them was deleted in Talk.
+
+    The one-to-one chat lets Assist answer, the deleted one reports
+    messages, the group chat only sends.
+    """
     return MockConfigEntry(
         domain=DOMAIN,
         title=ENTRY_TITLE,
@@ -44,11 +70,18 @@ def _entry(url: str = ENTRY_DATA["url"]) -> MockConfigEntry:
         entry_id=ENTRY_ID,
         minor_version=ENTRY_MINOR_VERSION,
         subentries_data=[
-            conversation_subentry(),
+            conversation_subentry(
+                settings={
+                    CONF_MESSAGES: MESSAGES_ASSIST,
+                    CONF_ASSISTANT: PIPELINE_ID,
+                    CONF_PERSON: "person.alex",
+                }
+            ),
             conversation_subentry(
                 token="gone0000",
                 title="Deleted",
                 subentry_id="01JNCTALKTESTSUBENTRY00001",
+                settings={CONF_MESSAGES: MESSAGES_EVENTS},
             ),
             conversation_subentry(
                 token=TOKEN_GROUP,
@@ -70,6 +103,8 @@ def _assert_no_secrets(diagnostics: object) -> None:
         TOKEN_GROUP,
         "gone0000",
         "Alex",
+        "alex",
+        PIPELINE_ID,
         "Home Assistant",
     ):
         assert secret not in text
@@ -94,6 +129,12 @@ async def test_diagnostics(
     entry = _entry(SUBFOLDER_BASE)
     await setup_integration(hass, entry)
     assert entry.state is ConfigEntryState.LOADED
+    # One receiver waits for messages, the other finds no conversation.
+    receivers = entry.runtime_data.receivers
+    assert list(receivers) == [SUBENTRY_ID, "01JNCTALKTESTSUBENTRY00001"]
+    receivers[SUBENTRY_ID].running = True
+    receivers["01JNCTALKTESTSUBENTRY00001"].running = True
+    receivers["01JNCTALKTESTSUBENTRY00001"].last_error = "not_found"
 
     diagnostics = await get_diagnostics_for_config_entry(hass, hass_client, entry)
 

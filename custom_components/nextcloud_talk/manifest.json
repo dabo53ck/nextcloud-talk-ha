@@ -1,6 +1,7 @@
 {
   "domain": "nextcloud_talk",
   "name": "Nextcloud Talk HA",
+  "after_dependencies": ["assist_pipeline", "conversation"],
   "categories": ["messaging_notifications.chat_apps"],
   "codeowners": ["@dabo53ck"],
   "config_flow": true,

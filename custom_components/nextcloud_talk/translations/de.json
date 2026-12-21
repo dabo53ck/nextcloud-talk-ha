@@ -111,7 +111,8 @@
     "conversation": {
       "entry_type": "Unterhaltung",
       "initiate_flow": {
-        "user": "Unterhaltung hinzufügen"
+        "user": "Unterhaltung hinzufügen",
+        "reconfigure": "Nachrichten und Assist ändern"
       },
       "step": {
         "user": {
@@ -166,6 +167,28 @@
             "person": "Mit dieser Person wird der Einzelchat gestartet, falls es ihn noch nicht gibt."
           },
           "submit": "Hinzufügen"
+        },
+        "messages": {
+          "title": "Nachrichten in {conversation}",
+          "description": "Home Assistant schickt Nachrichten in diese Unterhaltung. Es kann auch neue Nachrichten und Reaktionen melden, zum Beispiel für eine Automation, und Assist antworten lassen.\n\nMit Assist kann jeder in der Unterhaltung dein Zuhause steuern, so weit Assist es erlaubt. In Gruppenchats antwortet Assist nur, wenn jemand das Home-Assistant-Konto mit @ erwähnt.",
+          "data": {
+            "messages": "Neue Nachrichten"
+          },
+          "data_description": {
+            "messages": "Beim Melden bekommt die Unterhaltung eine Ereignis-Entität, und Home Assistant löst das Ereignis `nextcloud_talk_event` aus. Ältere Nachrichten werden nicht gemeldet."
+          }
+        },
+        "assistant": {
+          "title": "Assist in {conversation}",
+          "description": "Assist antwortet in der Unterhaltung auf Nachrichten, die höchstens 2 Minuten alt sind, und zitiert dabei die Frage. Assistenten richtest du unter **Einstellungen → Sprachassistenten** ein.",
+          "data": {
+            "assistant": "Assistent",
+            "person": "Wer schreibt hier?"
+          },
+          "data_description": {
+            "assistant": "Leer: der bevorzugte Assistent. Home Assistant nimmt seinen Gesprächsagenten, seine Sprache und seine Einstellung **Befehle bevorzugt lokal verarbeiten**.",
+            "person": "Assist antwortet so, als hätte der Home-Assistant-Benutzer dieser Person gefragt. Leer lassen, wenn die Person keinen Benutzer hat."
+          }
         }
       },
       "error": {
@@ -179,8 +202,54 @@
         "entry_not_loaded": "Das Nextcloud-Konto ist gerade nicht verbunden. Prüf es unter **Einstellungen → Geräte & Dienste → Nextcloud Talk HA**: Zeigt es einen Fehler und keine Anmeldung, wähle **Neu laden**. Versuch es dann noch einmal.",
         "already_configured": "Diese Unterhaltung ist schon hinzugefügt.",
         "cannot_connect": "Keine Verbindung zu Nextcloud. Versuch es später noch einmal.",
-        "auth_failed": "Nextcloud nimmt die Anmeldung nicht mehr an. Melde dich neu an, wenn Home Assistant dich darum bittet, und füge die Unterhaltung dann hinzu.",
-        "api_error": "Nextcloud hat einen Fehler gemeldet. Versuch es später noch einmal. Details stehen im Protokoll von Home Assistant."
+        "auth_failed": "Nextcloud nimmt die Anmeldung nicht mehr an. Melde dich neu an, wenn Home Assistant dich darum bittet, und versuch es dann noch einmal.",
+        "api_error": "Nextcloud hat einen Fehler gemeldet. Versuch es später noch einmal. Details stehen im Protokoll von Home Assistant.",
+        "reconfigure_successful": "Die Unterhaltung ist geändert.",
+        "federated_send_only": "In Unterhaltungen auf einem anderen Nextcloud-Server schickt Home Assistant nur Nachrichten. Es bekommt von dort keine Nachrichten, deshalb gibt es hier nichts zu ändern.",
+        "conversation_gone": "Home Assistant findet diese Unterhaltung in Talk nicht mehr. Vielleicht wurde sie gelöscht, oder das Konto wurde aus ihr entfernt."
+      }
+    }
+  },
+  "entity": {
+    "event": {
+      "message": {
+        "name": "Nachricht",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "message": "Nachricht",
+              "reaction": "Reaktion",
+              "reaction_removed": "Reaktion entfernt"
+            }
+          },
+          "message_id": {
+            "name": "Nachrichten-ID"
+          },
+          "message": {
+            "name": "Text"
+          },
+          "from_home_assistant": {
+            "name": "Von Home Assistant"
+          },
+          "reply_to": {
+            "name": "Antwort auf"
+          },
+          "reply_to_message": {
+            "name": "Zitierter Text"
+          },
+          "reaction": {
+            "name": "Reaktion"
+          },
+          "user_id": {
+            "name": "Benutzer-ID"
+          },
+          "user_name": {
+            "name": "Name"
+          },
+          "timestamp": {
+            "name": "Gesendet"
+          }
+        }
       }
     }
   },
@@ -192,6 +261,13 @@
         "public": "öffentlicher Gruppenchat",
         "federated": "auf einem anderen Server",
         "other": "Unterhaltung"
+      }
+    },
+    "messages": {
+      "options": {
+        "send_only": "Nur senden",
+        "events": "Nachrichten und Reaktionen melden",
+        "assist": "Melden und Assist antworten lassen"
       }
     }
   },

@@ -1,10 +1,10 @@
 """Notify entities of Nextcloud Talk: one per conversation (subentry).
 
-Each conversation gets its own device, linked to the account device, and
-one entity named after it, so every message needs an explicit target and
-nothing ever goes to a default conversation. ``notify.send_message`` sends
-text; the integration's own actions (``services.py``) call the methods
-below for files, replies, edits and reactions.
+Each conversation gets its own device (``entity.py``) and one entity named
+after it, so every message needs an explicit target and nothing ever goes
+to a default conversation. ``notify.send_message`` sends text; the
+integration's own actions (``services.py``) call the methods below for
+files, replies, edits and reactions.
 """
 
 from __future__ import annotations
@@ -18,8 +18,6 @@ from homeassistant.config_entries import ConfigSubentry
 from homeassistant.const import CONF_TOKEN
 from homeassistant.core import Context, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
-from homeassistant.helpers import device_registry as dr
-from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .account import NextcloudTalkAccount
@@ -38,7 +36,8 @@ from .api import (
     TalkCapabilities,
     UnsupportedFeature,
 )
-from .const import CONF_FEDERATED, DOMAIN, MANUFACTURER, SUBENTRY_TYPE_CONVERSATION
+from .const import CONF_FEDERATED, DOMAIN, SUBENTRY_TYPE_CONVERSATION
+from .entity import conversation_device_info, conversation_unique_id
 from .media import Attachment
 from .models import NextcloudTalkConfigEntry
 from .services import format_message
@@ -127,18 +126,8 @@ class NextcloudTalkNotifyEntity(NotifyEntity):
         self._federated: bool = subentry.data.get(CONF_FEDERATED, False)
         # For messages about several conversations at once.
         self.conversation_title = subentry.title
-        unique_id = f"{entry.entry_id}_{subentry.subentry_id}"
-        self._attr_unique_id = unique_id
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, unique_id)},
-            name=subentry.title,
-            entry_type=DeviceEntryType.SERVICE,
-            manufacturer=MANUFACTURER,
-            model="Talk conversation",
-            via_device_id=dr.async_get_device_id_by_identifier(
-                hass, (DOMAIN, entry.entry_id), config_entry_id=entry.entry_id
-            ),
-        )
+        self._attr_unique_id = conversation_unique_id(entry, subentry.subentry_id)
+        self._attr_device_info = conversation_device_info(hass, entry, subentry)
 
     def _error(
         self,
