@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [v0.1.0-rc.3] - 2026-12-21
+
 ### Added
 
 - **Receive messages and reactions.** When you add a conversation, or later
