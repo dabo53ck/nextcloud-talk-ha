@@ -77,7 +77,7 @@
       }
     },
     "error": {
-      "invalid_url": "This is not a valid address. Enter it without spaces, for example cloud.example.com or https://cloud.example.com/nextcloud.",
+      "invalid_url": "This is not a valid address. Enter it without spaces, for example cloud.example.com or cloud.example.com/nextcloud.",
       "cannot_connect": "Could not connect to Nextcloud. Check the address and that Home Assistant can reach it.",
       "timeout": "Nextcloud did not answer in time. Try again.",
       "ssl_error": "The SSL certificate of Nextcloud was not accepted. If Nextcloud uses a self-signed certificate, turn off **Verify SSL certificate**.",

@@ -77,7 +77,7 @@
       }
     },
     "error": {
-      "invalid_url": "Das ist keine gültige Adresse. Gib sie ohne Leerzeichen ein, zum Beispiel cloud.example.com oder https://cloud.example.com/nextcloud.",
+      "invalid_url": "Das ist keine gültige Adresse. Gib sie ohne Leerzeichen ein, zum Beispiel cloud.example.com oder cloud.example.com/nextcloud.",
       "cannot_connect": "Keine Verbindung zu Nextcloud. Prüfe die Adresse und ob Home Assistant Nextcloud erreicht.",
       "timeout": "Nextcloud hat nicht rechtzeitig geantwortet. Versuch es noch einmal.",
       "ssl_error": "Das SSL-Zertifikat von Nextcloud wurde nicht angenommen. Nutzt Nextcloud ein selbst signiertes Zertifikat, schalte **SSL-Zertifikat überprüfen** aus.",

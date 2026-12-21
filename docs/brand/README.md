@@ -17,16 +17,20 @@ There is no separate logo: Home Assistant uses the icon where a logo would go.
 Colours, one violet family: house `#4B2888`, ring `#9D6FE3`; on dark
 backgrounds house `#AD95E1`, ring `#CCABFE`.
 
-The SVG sources are `icon.svg` and `dark_icon.svg`. Home Assistant loads the
-PNGs directly from this folder (no `home-assistant/brands` PR needed) and
-picks the `dark_*` variant in dark mode. Regenerate the PNGs after editing an SVG, for example
-with [CairoSVG](https://cairosvg.org/):
+This folder holds the SVG sources `icon.svg` and `dark_icon.svg`. The PNGs
+are in [`custom_components/nextcloud_talk/brand/`](../../custom_components/nextcloud_talk/brand/),
+where Home Assistant loads them directly (no `home-assistant/brands` PR
+needed) and picks the `dark_*` variant in dark mode. hassfest warns about
+any other file in that folder, so the sources live here. Regenerate the PNGs after
+editing an SVG, for example with [CairoSVG](https://cairosvg.org/), run from
+this folder:
 
 ```sh
 python -c "
 import cairosvg
 for v in ('icon', 'dark_icon'):
-    cairosvg.svg2png(url=f'{v}.svg', write_to=f'{v}.png', output_width=256, output_height=256)
-    cairosvg.svg2png(url=f'{v}.svg', write_to=f'{v}@2x.png', output_width=512, output_height=512)
+    out = f'../../custom_components/nextcloud_talk/brand/{v}'
+    cairosvg.svg2png(url=f'{v}.svg', write_to=f'{out}.png', output_width=256, output_height=256)
+    cairosvg.svg2png(url=f'{v}.svg', write_to=f'{out}@2x.png', output_width=512, output_height=512)
 "
 ```

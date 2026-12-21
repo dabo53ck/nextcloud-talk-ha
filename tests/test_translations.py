@@ -382,6 +382,30 @@ def test_certificate_issue_names_http(texts: dict[str, Any], reconfigure: str) -
     assert reconfigure in description
 
 
+# Same pattern as the check of hassfest: no addresses in translations.
+URL = re.compile(
+    r"(((ftp|ftps|scp|http|https|mqtt|mqtts|socket|socks5):\/\/|www\.)"
+    r"[^\s/$.?#].[^\s]*)"
+)
+
+
+def _strings(data: Any, path: str = "") -> dict[str, str]:
+    """Every text of a translation file, by its path."""
+    if isinstance(data, dict):
+        found: dict[str, str] = {}
+        for key, value in data.items():
+            found.update(_strings(value, f"{path}.{key}" if path else key))
+        return found
+    return {path: data} if isinstance(data, str) else {}
+
+
+@pytest.mark.parametrize("texts", [EN, DE], ids=["en", "de"])
+def test_no_addresses(texts: dict[str, Any]) -> None:
+    """Hassfest refuses translations that contain an address such as https://..."""
+    for key, value in _strings(texts).items():
+        assert not URL.search(value), key
+
+
 @pytest.mark.parametrize("texts", [EN, DE], ids=["en", "de"])
 def test_invalid_url_shows_example(texts: dict[str, Any]) -> None:
     """A refused address comes with an example of a valid one."""
