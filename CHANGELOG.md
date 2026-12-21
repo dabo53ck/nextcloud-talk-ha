@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [v0.1.0-rc.2] - 2026-12-21
+
 ### Changed
 
 - **The first conversation is added right after the setup.** After **Use
