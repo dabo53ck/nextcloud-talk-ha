@@ -91,9 +91,12 @@ corner of **Settings → Marketplace** and enter `dabo53ck/nextcloud-talk-ha`.
    from the dialog in a private window.
 4. The dialog continues on its own and shows the account. Select **Use this
    account**.
+5. The dialog for the first conversation opens next, see
+   [Add conversations](#add-conversations).
 
-Home Assistant gets an app password of its own for the account. You find
-it in Nextcloud under **Settings → Security → Devices & sessions**.
+Nextcloud creates an app password for Home Assistant. You find it under
+**Settings → Security → Devices & sessions**. If you cancel the setup after
+signing in, delete it there.
 
 If the browser sign-in does not work, open **Browser sign-in not working?**
 in the first step and enter the login name and an app password. Create one in
@@ -107,12 +110,13 @@ the same Nextcloud.
 
 ### Add conversations
 
-On the entry, select **Add conversation**. Each conversation you add gets a
-device and a notify entity.
+Right after the setup, the dialog opens on its own. For more
+conversations, select **Add conversation** on the entry. Each conversation
+you add gets a device and a notify entity.
 
 - **One-to-one chat:** select **Start a one-to-one chat with a person**,
-  search for the person and pick them. Home Assistant starts the chat, and
-  the person sees it in Talk.
+  search for the person and pick them. Home Assistant starts the chat. The
+  person sees it in Talk once the first message arrives.
 - **Group chat**, for example for the whole family:
   1. In Talk, create the group chat with your own account and add the people
      who should get the messages.
@@ -355,14 +359,17 @@ Talk again instead; the repair then goes away.
 ## Removal
 
 1. **Settings → Devices & services → Nextcloud Talk HA** → three-dot menu of
-   the entry → **Delete**. Home Assistant revokes its app password in
-   Nextcloud. If Nextcloud cannot be reached at that moment, delete the app
-   password by hand under **Settings → Security → Devices & sessions**.
-2. Optional: **Settings → Marketplace** → **Nextcloud Talk HA** → three-dot
+   the entry → **Delete**.
+2. In Nextcloud, sign in with the account for Home Assistant and delete its
+   app password under **Settings → Security → Devices & sessions**. Home
+   Assistant deletes it itself only if you entered the normal password of
+   the account during setup. An app password from the browser sign-in may
+   also be in use elsewhere, so it stays.
+3. Optional: **Settings → Marketplace** → **Nextcloud Talk HA** → three-dot
    menu → **Uninstall**, then restart Home Assistant. After a manual
    installation, delete the folder `custom_components/nextcloud_talk`
    instead.
-3. Optional: delete the Nextcloud account for Home Assistant. Files it sent
+4. Optional: delete the Nextcloud account for Home Assistant. Files it sent
    are in its Talk folder.
 
 ## License

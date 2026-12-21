@@ -15,6 +15,7 @@ from .conftest import (
     CLOUD_USER,
     ENTRY_DATA,
     ENTRY_ID,
+    ENTRY_MINOR_VERSION,
     ENTRY_TITLE,
     LOGIN_NAME,
     TALK_ROOM,
@@ -41,6 +42,7 @@ def _entry(url: str = ENTRY_DATA["url"]) -> MockConfigEntry:
         title=ENTRY_TITLE,
         data={**ENTRY_DATA, "url": url},
         entry_id=ENTRY_ID,
+        minor_version=ENTRY_MINOR_VERSION,
         subentries_data=[
             conversation_subentry(),
             conversation_subentry(

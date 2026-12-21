@@ -34,14 +34,14 @@
       },
       "confirm": {
         "title": "Ist das das richtige Konto?",
-        "description": "Angemeldet als **{display_name}** ({user_id}) auf {host}.\n\nAlle Nachrichten von Home Assistant kommen von diesem Konto. Für Nachrichten vom eigenen Konto schickt Nextcloud keine Benachrichtigung, nimm hier also nicht dein persönliches Konto.\n\nDanach fügst du mit **Unterhaltung hinzufügen** die Unterhaltungen hinzu, an die Home Assistant schreiben soll.",
+        "description": "Angemeldet als **{display_name}** ({user_id}) auf {host}.\n\nAlle Nachrichten von Home Assistant kommen von diesem Konto. Für Nachrichten vom eigenen Konto schickt Nextcloud keine Benachrichtigung, nimm hier also nicht dein persönliches Konto.\n\nDanach fügst du die erste Unterhaltung hinzu, an die Home Assistant schreiben soll.",
         "menu_options": {
           "use_account": "Dieses Konto verwenden",
           "other_account": "Mit einem anderen Konto anmelden"
         },
         "menu_option_descriptions": {
           "use_account": "Home Assistant schickt alle Nachrichten von diesem Konto.",
-          "other_account": "Zurück zur Anmeldung. Home Assistant vergisst dieses Konto und löscht das App-Passwort, das es dafür erstellt hat. Für ein anderes Konto öffne die Anmeldeseite im Browser in einem privaten Fenster."
+          "other_account": "Zurück zur Anmeldung. Home Assistant vergisst dieses Konto. Ein App-Passwort aus der Anmeldung im Browser bleibt in Nextcloud, lösch es dort unter „Einstellungen → Sicherheit → Geräte & Sitzungen“. Für ein anderes Konto öffne die Anmeldeseite im Browser in einem privaten Fenster."
         }
       },
       "reauth_confirm": {
@@ -122,7 +122,7 @@
             "conversation": "Unterhaltung auswählen"
           },
           "menu_option_descriptions": {
-            "person": "Home Assistant startet den Einzelchat, die Person sieht ihn in Talk.",
+            "person": "Home Assistant startet den Einzelchat. Die Person sieht ihn in Talk, sobald die erste Nachricht kommt.",
             "conversation": "Eine Unterhaltung, in der das Home-Assistant-Konto schon ist, zum Beispiel ein Gruppenchat."
           }
         },
@@ -133,7 +133,7 @@
             "person": "Einzelchat mit einer Person starten"
           },
           "menu_option_descriptions": {
-            "person": "Home Assistant startet den Einzelchat, die Person sieht ihn in Talk."
+            "person": "Home Assistant startet den Einzelchat. Die Person sieht ihn in Talk, sobald die erste Nachricht kommt."
           }
         },
         "conversation": {
@@ -264,6 +264,9 @@
     },
     "media_unavailable": {
       "message": "Das gewählte Medium ließ sich nicht laden. Prüf, ob es das Medium noch gibt und, bei einer Kamera, ob sie eingeschaltet ist."
+    },
+    "message_not_found": {
+      "message": "Nextcloud hat diese Nachricht in der Unterhaltung nicht gefunden. Prüf die Nachrichten-ID; vielleicht wurde die Nachricht auch gelöscht."
     },
     "message_rejected": {
       "message": "Talk hat die Nachricht nicht angenommen. Details stehen eventuell im Nextcloud-Protokoll."

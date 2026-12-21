@@ -76,6 +76,9 @@ ENTRY_DATA: dict[str, Any] = {
     CONF_APP_PASSWORD_CREATED: True,
 }
 
+# Current minor version of the entry; older ones are migrated at setup.
+ENTRY_MINOR_VERSION = 2
+
 type SideEffect = Callable[[str, URL, Any], Awaitable[AiohttpClientMockResponse]]
 
 
@@ -197,6 +200,7 @@ def mock_config_entry() -> MockConfigEntry:
         title=ENTRY_TITLE,
         data=dict(ENTRY_DATA),
         entry_id=ENTRY_ID,
+        minor_version=ENTRY_MINOR_VERSION,
         subentries_data=[conversation_subentry()],
     )
 
