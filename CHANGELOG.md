@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [v0.1.0-rc.1] - 2026-12-21
+
 ### Added
 
 - **Send messages to Nextcloud Talk.** First version of the integration. Each
