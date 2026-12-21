@@ -1,0 +1,53 @@
+{
+  "ocs": {
+    "meta": {
+      "status": "ok",
+      "statuscode": 200,
+      "message": "OK"
+    },
+    "data": {
+      "enabled": true,
+      "storageLocation": "/var/www/html/data/homeassistant",
+      "id": "homeassistant",
+      "firstLoginTimestamp": 1767225600,
+      "lastLoginTimestamp": 1767225600,
+      "lastLogin": 1767225600000,
+      "backend": "Database",
+      "subadmin": [],
+      "quota": {
+        "free": 10737418240,
+        "used": 1048576,
+        "total": 10738466816,
+        "relative": 0.01,
+        "quota": -3
+      },
+      "manager": "",
+      "email": null,
+      "additional_mail": [],
+      "displayname": "Home Assistant",
+      "display-name": "Home Assistant",
+      "phone": "",
+      "address": "",
+      "website": "",
+      "twitter": "",
+      "fediverse": "",
+      "organisation": "",
+      "role": "",
+      "headline": "",
+      "biography": "",
+      "profile_enabled": "1",
+      "pronouns": "",
+      "groups": [
+        "home-assistant"
+      ],
+      "language": "en",
+      "locale": "",
+      "timezone": "",
+      "notify_email": null,
+      "backendCapabilities": {
+        "setDisplayName": true,
+        "setPassword": true
+      }
+    }
+  }
+}

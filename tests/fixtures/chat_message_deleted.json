@@ -1,0 +1,45 @@
+{
+  "ocs": {
+    "meta": {
+      "status": "ok",
+      "statuscode": 200,
+      "message": "OK"
+    },
+    "data": {
+      "id": 107,
+      "token": "abcd1234",
+      "actorType": "users",
+      "actorId": "homeassistant",
+      "actorDisplayName": "Home Assistant",
+      "timestamp": 1767225707,
+      "message": "You deleted a message",
+      "messageParameters": {},
+      "systemMessage": "message_deleted",
+      "messageType": "system",
+      "isReplyable": false,
+      "referenceId": "",
+      "reactions": {},
+      "expirationTimestamp": 0,
+      "markdown": false,
+      "threadId": 107,
+      "parent": {
+        "id": 101,
+        "token": "abcd1234",
+        "actorType": "users",
+        "actorId": "homeassistant",
+        "actorDisplayName": "Home Assistant",
+        "timestamp": 1767225701,
+        "message": "Message deleted by you",
+        "messageParameters": {},
+        "systemMessage": "",
+        "messageType": "comment_deleted",
+        "isReplyable": false,
+        "referenceId": "",
+        "reactions": {},
+        "expirationTimestamp": 0,
+        "markdown": true,
+        "threadId": 101
+      }
+    }
+  }
+}

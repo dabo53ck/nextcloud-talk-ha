@@ -1,0 +1,7 @@
+{
+  "poll": {
+    "token": "pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp",
+    "endpoint": "https://cloud.example.com/index.php/login/v2/poll"
+  },
+  "login": "https://cloud.example.com/index.php/login/v2/flow/llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll"
+}

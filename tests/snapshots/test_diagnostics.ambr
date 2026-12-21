@@ -1,0 +1,190 @@
+# serializer version: 1
+# name: test_diagnostics
+  dict({
+    'connection': dict({
+      'account_loaded': True,
+      'failed_checks': 0,
+      'last_error': None,
+      'online': True,
+    }),
+    'conversations': dict({
+      'account_total': 10,
+      'configured': 3,
+      'subentries': list([
+        dict({
+          'archived': False,
+          'can_post': True,
+          'can_react': True,
+          'federated': False,
+          'found': True,
+          'lobby_state': 0,
+          'participant_type': 1,
+          'permissions': 510,
+          'read_only': False,
+          'type': 'one_to_one',
+        }),
+        dict({
+          'found': False,
+        }),
+        dict({
+          'archived': False,
+          'can_post': True,
+          'can_react': True,
+          'federated': False,
+          'found': True,
+          'lobby_state': 0,
+          'participant_type': 1,
+          'permissions': 510,
+          'read_only': False,
+          'type': 'group',
+        }),
+      ]),
+    }),
+    'entry': dict({
+      'data': dict({
+        'app_password': '**REDACTED**',
+        'app_password_created': True,
+        'url': '**REDACTED**',
+        'user_id': '**REDACTED**',
+        'username': '**REDACTED**',
+        'verify_ssl': True,
+      }),
+      'state': 'loaded',
+      'title': '**REDACTED**',
+      'url': dict({
+        'custom_port': True,
+        'scheme': 'https',
+        'subfolder': True,
+      }),
+    }),
+    'server': dict({
+      'attachments_allowed': True,
+      'conversation_subfolders': True,
+      'features': dict({
+        'chat-keep-notifications': True,
+        'chat-reference-id': True,
+        'chat-replies': True,
+        'delete-messages': True,
+        'edit-messages': True,
+        'edit-messages-note-to-self': True,
+        'federation-v1': True,
+        'markdown-messages': True,
+        'media-caption': True,
+        'react-permission': True,
+        'reactions': True,
+        'silent-send': True,
+      }),
+      'max_length': 32000,
+      'nextcloud_version': '35.0.4',
+      'talk_supported': True,
+      'talk_version': '25.0.10',
+    }),
+  })
+# ---
+# name: test_diagnostics_not_loaded
+  dict({
+    'conversations': dict({
+      'configured': 3,
+    }),
+    'entry': dict({
+      'data': dict({
+        'app_password': '**REDACTED**',
+        'app_password_created': True,
+        'url': '**REDACTED**',
+        'user_id': '**REDACTED**',
+        'username': '**REDACTED**',
+        'verify_ssl': True,
+      }),
+      'state': 'setup_retry',
+      'title': '**REDACTED**',
+      'url': dict({
+        'custom_port': False,
+        'scheme': 'https',
+        'subfolder': False,
+      }),
+    }),
+  })
+# ---
+# name: test_diagnostics_offline
+  dict({
+    'connection': dict({
+      'account_loaded': False,
+      'failed_checks': 0,
+      'last_error': 'cannot_connect',
+      'online': False,
+    }),
+    'conversations': dict({
+      'configured': 3,
+    }),
+    'entry': dict({
+      'data': dict({
+        'app_password': '**REDACTED**',
+        'app_password_created': True,
+        'url': '**REDACTED**',
+        'user_id': '**REDACTED**',
+        'username': '**REDACTED**',
+        'verify_ssl': True,
+      }),
+      'state': 'loaded',
+      'title': '**REDACTED**',
+      'url': dict({
+        'custom_port': False,
+        'scheme': 'https',
+        'subfolder': False,
+      }),
+    }),
+  })
+# ---
+# name: test_diagnostics_rooms_unavailable
+  dict({
+    'connection': dict({
+      'account_loaded': True,
+      'failed_checks': 0,
+      'last_error': None,
+      'online': True,
+    }),
+    'conversations': dict({
+      'configured': 3,
+      'error': 'cannot_connect',
+    }),
+    'entry': dict({
+      'data': dict({
+        'app_password': '**REDACTED**',
+        'app_password_created': True,
+        'url': '**REDACTED**',
+        'user_id': '**REDACTED**',
+        'username': '**REDACTED**',
+        'verify_ssl': True,
+      }),
+      'state': 'loaded',
+      'title': '**REDACTED**',
+      'url': dict({
+        'custom_port': False,
+        'scheme': 'https',
+        'subfolder': False,
+      }),
+    }),
+    'server': dict({
+      'attachments_allowed': True,
+      'conversation_subfolders': True,
+      'features': dict({
+        'chat-keep-notifications': True,
+        'chat-reference-id': True,
+        'chat-replies': True,
+        'delete-messages': True,
+        'edit-messages': True,
+        'edit-messages-note-to-self': True,
+        'federation-v1': True,
+        'markdown-messages': True,
+        'media-caption': True,
+        'react-permission': True,
+        'reactions': True,
+        'silent-send': True,
+      }),
+      'max_length': 32000,
+      'nextcloud_version': '35.0.4',
+      'talk_supported': True,
+      'talk_version': '25.0.10',
+    }),
+  })
+# ---

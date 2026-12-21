@@ -1,0 +1,13 @@
+{
+  "ocs": {
+    "meta": {
+      "status": "ok",
+      "statuscode": 200,
+      "message": "OK"
+    },
+    "data": {
+      "folder": "Talk/Alex-abcd1234/Draft",
+      "renames": []
+    }
+  }
+}

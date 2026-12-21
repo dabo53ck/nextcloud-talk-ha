@@ -1,0 +1,29 @@
+{
+  "entity": {
+    "notify": {
+      "conversation": {
+        "default": "mdi:chat-outline"
+      }
+    }
+  },
+  "services": {
+    "add_reaction": {
+      "service": "mdi:emoticon-plus-outline"
+    },
+    "delete_message": {
+      "service": "mdi:delete-outline"
+    },
+    "edit_message": {
+      "service": "mdi:pencil-outline"
+    },
+    "remove_reaction": {
+      "service": "mdi:emoticon-remove-outline"
+    },
+    "send_message": {
+      "sections": {
+        "advanced": "mdi:tune-variant"
+      },
+      "service": "mdi:send"
+    }
+  }
+}

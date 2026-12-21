@@ -1,0 +1,152 @@
+# Checklist against Home Assistant's integration quality scale
+# (https://contributors.home-assistant.io/core/quality-scale/).
+# hassfest only checks this file for core integrations; here it documents
+# the state of each rule.
+rules:
+  # Bronze
+  action-setup: done
+  appropriate-polling:
+    status: exempt
+    comment: >-
+      Nothing is polled; the integration only sends. Only while Nextcloud
+      cannot be reached does one request a minute check whether it is back
+      (account.py).
+  brands:
+    status: done
+    comment: Icons in custom_components/nextcloud_talk/brand/.
+  common-modules:
+    status: done
+    comment: >-
+      One platform with one entity class and no coordinator, as nothing is
+      polled. Runtime data and the HTTP session live in models.py.
+  config-flow: done
+  config-flow-test-coverage: done
+  dependency-transparency:
+    status: exempt
+    comment: No requirements; the API client is part of the integration (api.py).
+  docs-actions: done
+  docs-conditions:
+    status: exempt
+    comment: The integration provides no conditions.
+  docs-high-level-description: done
+  docs-installation-instructions: done
+  docs-removal-instructions: done
+  docs-triggers:
+    status: exempt
+    comment: The integration provides no triggers.
+  entity-event-setup:
+    status: exempt
+    comment: The entities subscribe to no events.
+  entity-unique-id: done
+  has-entity-name: done
+  runtime-data: done
+  test-before-configure: done
+  test-before-setup:
+    status: done
+    comment: >-
+      A rejected app password starts the reauthentication, a missing Talk
+      stops the setup with an error, and an answer that is not from
+      Nextcloud's API retries it. Errors that usually go away by themselves
+      (no connection, timeout, maintenance, server error) are the
+      exception: the entry loads without Nextcloud. Home Assistant skips a
+      notify action without an error when the entity is missing or
+      unavailable, so a message during the outage would be lost without
+      notice. Instead the
+      action fails with an error, a repair issue shows the outage, and a
+      check once a minute notices when Nextcloud is back.
+  unique-config-entry: done
+
+  # Silver
+  action-exceptions: done
+  config-entry-unloading: done
+  docs-configuration-parameters:
+    status: exempt
+    comment: There is no options flow; conversations are subentries.
+  docs-installation-parameters: done
+  entity-unavailable:
+    status: exempt
+    comment: >-
+      The state of a notify entity is only the time of its last message.
+      The entities stay available while the entry is loaded, also while
+      Nextcloud cannot be reached, so a failed send raises an error instead
+      of being skipped without notice. The outage shows as a repair issue.
+  integration-owner: done
+  log-when-unavailable:
+    status: done
+    comment: >-
+      One info message when Nextcloud can no longer be reached and one when
+      it answers again (account.py); failed sends raise an error of the
+      action.
+  parallel-updates: done
+  reauthentication-flow: done
+  test-coverage: done
+
+  # Gold
+  devices: done
+  diagnostics: done
+  discovery:
+    status: exempt
+    comment: Nextcloud servers do not announce themselves (no zeroconf, SSDP or DHCP).
+  discovery-update-info:
+    status: exempt
+    comment: No discovery, see above.
+  docs-data-update:
+    status: exempt
+    comment: No data is fetched or updated; the integration only sends.
+  docs-examples: done
+  docs-known-limitations: done
+  docs-supported-devices:
+    status: exempt
+    comment: >-
+      A service without physical devices. The README names the Nextcloud and
+      Talk versions it needs.
+  docs-supported-functions: done
+  docs-troubleshooting: done
+  docs-use-cases: done
+  dynamic-devices:
+    status: exempt
+    comment: >-
+      Devices only come and go with conversation subentries, which people
+      add by hand (as in ntfy). Each one reloads the entry and gets its
+      device right away.
+  entity-category:
+    status: exempt
+    comment: The only entity per conversation is its main entity.
+  entity-device-class:
+    status: exempt
+    comment: Notify entities have no device classes.
+  entity-disabled-by-default:
+    status: exempt
+    comment: The only entity per conversation is needed to send to it.
+  entity-translations:
+    status: exempt
+    comment: The notify entity uses the device name (name None).
+  exception-translations:
+    status: done
+    comment: >-
+      The texts say what to do. Technical reasons from Nextcloud are English,
+      so they go to the log instead of into the text.
+  icon-translations: done
+  reconfiguration-flow: done
+  repair-issues:
+    status: done
+    comment: >-
+      A warning while Nextcloud cannot be reached (it goes away by itself),
+      and per conversation that Talk no longer lists an issue whose repair
+      removes the conversation (repairs.py).
+  stale-devices:
+    status: exempt
+    comment: >-
+      Devices only come and go with subentries (as in ntfy): removing a
+      conversation subentry removes its device and entity, and the account
+      device goes with the entry. A conversation deleted in Talk gets a
+      repair issue that offers to remove its subentry.
+
+  # Platinum
+  async-dependency: done
+  inject-websession:
+    status: done
+    comment: >-
+      The client takes a session from async_create_clientsession, with a
+      cookie jar that stores nothing (see models.py).
+  strict-typing: done

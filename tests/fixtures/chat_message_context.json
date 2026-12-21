@@ -1,0 +1,47 @@
+{
+  "ocs": {
+    "meta": {
+      "status": "ok",
+      "statuscode": 200,
+      "message": "OK"
+    },
+    "data": [
+      {
+        "id": 101,
+        "token": "abcd1234",
+        "actorType": "users",
+        "actorId": "homeassistant",
+        "actorDisplayName": "Home Assistant",
+        "timestamp": 1767225701,
+        "message": "**Front door**\nThe door is open.",
+        "messageParameters": {},
+        "systemMessage": "",
+        "messageType": "comment",
+        "isReplyable": true,
+        "referenceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "reactions": {},
+        "expirationTimestamp": 0,
+        "markdown": true,
+        "threadId": 101
+      },
+      {
+        "id": 102,
+        "token": "abcd1234",
+        "actorType": "users",
+        "actorId": "alex",
+        "actorDisplayName": "Alex",
+        "timestamp": 1767225760,
+        "message": "Thanks, I closed it.",
+        "messageParameters": {},
+        "systemMessage": "",
+        "messageType": "comment",
+        "isReplyable": true,
+        "referenceId": "",
+        "reactions": {},
+        "expirationTimestamp": 0,
+        "markdown": true,
+        "threadId": 102
+      }
+    ]
+  }
+}

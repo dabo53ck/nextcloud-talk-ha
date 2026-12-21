@@ -1,0 +1,83 @@
+name: Bug report
+description: Something is not working as expected
+labels: ["bug", "needs triage"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part is affected?
+      options:
+        - Setup (add, sign in again, reconfigure)
+        - Conversations (adding conversations and their notify entities)
+        - Messages (text, titles, replies and silent messages)
+        - Attachments (files, camera snapshots, media, addresses and file paths)
+        - Editing (edit and delete messages, reactions)
+        - Repairs (notices under Settings → System → Repairs)
+        - Diagnostics (the diagnostics download)
+        - Documentation
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: What you did, in the order you did it.
+      placeholder: |
+        1. …
+        2. …
+        3. …
+    validations:
+      required: true
+  - type: input
+    id: ha_version
+    attributes:
+      label: Home Assistant version
+      description: Settings → About, e.g. `2026.12.2`.
+    validations:
+      required: true
+  - type: input
+    id: integration_version
+    attributes:
+      label: Integration version
+      description: Shown in the Marketplace (HACS), or `version` in `custom_components/nextcloud_talk/manifest.json`.
+    validations:
+      required: true
+  - type: input
+    id: nextcloud_version
+    attributes:
+      label: Nextcloud and Talk version
+      description: Administration settings → Overview shows Nextcloud, Apps shows Talk, e.g. `35.0.1` and `25.0.10`.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs
+      description: >
+        Settings → System → Logs, filtered to `nextcloud_talk`. For more detail,
+        enable debug logging on the integration entry, reproduce the problem and
+        disable it again; Home Assistant then offers the log as a download.
+        Remove your server address, user names and conversation tokens first.
+      render: text
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: >
+        Optional. Settings → Devices & services → Nextcloud Talk, three-dot menu of
+        the entry, Download diagnostics, then drag the file in here. The file
+        leaves out the app password, login name, user ID, server address,
+        conversation tokens and all names.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues.
+          required: true

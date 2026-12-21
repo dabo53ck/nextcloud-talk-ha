@@ -1,0 +1,52 @@
+{
+  "ocs": {
+    "meta": {
+      "status": "ok",
+      "statuscode": 200,
+      "message": "OK"
+    },
+    "data": [
+      {
+        "id": "alex",
+        "label": "Alex",
+        "icon": "icon-user",
+        "source": "users",
+        "status": "",
+        "subline": "",
+        "shareWithDisplayNameUnique": "alex@example.com"
+      },
+      {
+        "id": "homeassistant",
+        "label": "Home Assistant",
+        "icon": "icon-user",
+        "source": "users",
+        "status": "",
+        "subline": "",
+        "shareWithDisplayNameUnique": "homeassistant"
+      },
+      {
+        "id": "sam",
+        "label": "Sam",
+        "icon": "icon-user",
+        "source": "users",
+        "status": {
+          "status": "away",
+          "message": null,
+          "icon": null,
+          "clearAt": null
+        },
+        "subline": "",
+        "shareWithDisplayNameUnique": ""
+      },
+      {
+        "id": "family",
+        "label": "Family",
+        "icon": "",
+        "source": "groups",
+        "status": "",
+        "subline": "",
+        "shareWithDisplayNameUnique": ""
+      }
+    ]
+  }
+}

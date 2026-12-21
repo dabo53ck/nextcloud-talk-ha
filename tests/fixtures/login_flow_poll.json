@@ -1,0 +1,5 @@
+{
+  "server": "https://cloud.example.com",
+  "loginName": "homeassistant",
+  "appPassword": "test-app-password-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+}

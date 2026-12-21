@@ -1,0 +1,19 @@
+{
+  "ocs": {
+    "meta": {
+      "status": "ok",
+      "statuscode": 201,
+      "message": "OK"
+    },
+    "data": {
+      "👍": [
+        {
+          "actorType": "users",
+          "actorId": "homeassistant",
+          "actorDisplayName": "Home Assistant",
+          "timestamp": 1767225800
+        }
+      ]
+    }
+  }
+}

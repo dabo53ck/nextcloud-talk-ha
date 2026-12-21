@@ -1,0 +1,95 @@
+# Actions of Nextcloud Talk. Names and descriptions are in translations/*.json.
+# Every action targets the notify entities of conversations; there is no
+# default conversation.
+
+send_message:
+  target: &conversation
+    entity:
+      domain: notify
+      integration: nextcloud_talk
+  fields:
+    message:
+      required: true
+      example: "The washing machine has finished."
+      selector:
+        text:
+          multiline: true
+    title:
+      example: "Laundry"
+      selector:
+        text:
+    attachment:
+      selector:
+        media:
+          accept:
+            - "*"
+    silent:
+      default: false
+      selector:
+        boolean:
+    advanced:
+      collapsed: true
+      fields:
+        attachment_url:
+          example: "https://images.example.com/garden.jpg"
+          selector:
+            text:
+              type: url
+        attachment_file:
+          example: "/media/snapshot.jpg"
+          selector:
+            text:
+        reply_to:
+          example: 1234
+          selector:
+            number:
+              min: 1
+              step: 1
+              mode: box
+        reaction:
+          example: "👍"
+          selector:
+            text:
+
+edit_message:
+  target: *conversation
+  fields:
+    message_id: &message_id
+      required: true
+      example: 1234
+      selector:
+        number:
+          min: 1
+          step: 1
+          mode: box
+    message:
+      required: true
+      example: "The washing machine has finished. The laundry is out."
+      selector:
+        text:
+          multiline: true
+    title:
+      example: "Laundry"
+      selector:
+        text:
+
+delete_message:
+  target: *conversation
+  fields:
+    message_id: *message_id
+
+add_reaction:
+  target: *conversation
+  fields:
+    message_id: *message_id
+    reaction: &reaction
+      required: true
+      example: "👍"
+      selector:
+        text:
+
+remove_reaction:
+  target: *conversation
+  fields:
+    message_id: *message_id
+    reaction: *reaction

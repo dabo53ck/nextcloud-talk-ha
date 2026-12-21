@@ -1,0 +1,85 @@
+{
+  "ocs": {
+    "meta": {
+      "status": "ok",
+      "statuscode": 200,
+      "message": "OK"
+    },
+    "data": [
+      {
+        "id": 105,
+        "token": "abcd1234",
+        "actorType": "users",
+        "actorId": "homeassistant",
+        "actorDisplayName": "Home Assistant",
+        "timestamp": 1767225705,
+        "message": "Motion in the garden",
+        "messageParameters": {
+          "actor": {
+            "type": "user",
+            "id": "homeassistant",
+            "name": "Home Assistant"
+          },
+          "file": {
+            "type": "file",
+            "id": "4711",
+            "name": "snapshot.jpg",
+            "size": "48213",
+            "path": "Talk/Alex-abcd1234/Home Assistant-homeassistant/snapshot.jpg",
+            "link": "https://cloud.example.com/index.php/f/4711",
+            "etag": "0123456789abcdef0123456789abcdef",
+            "permissions": "27",
+            "mimetype": "image/jpeg",
+            "preview-available": "yes",
+            "width": "640",
+            "height": "480"
+          }
+        },
+        "systemMessage": "",
+        "messageType": "comment",
+        "isReplyable": true,
+        "referenceId": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "reactions": {},
+        "expirationTimestamp": 0,
+        "markdown": true,
+        "threadId": 105
+      },
+      {
+        "id": 104,
+        "token": "abcd1234",
+        "actorType": "users",
+        "actorId": "alex",
+        "actorDisplayName": "Alex",
+        "timestamp": 1767225704,
+        "message": "Hi!",
+        "messageParameters": {},
+        "systemMessage": "",
+        "messageType": "comment",
+        "isReplyable": true,
+        "referenceId": "0000000000000000000000000000000000000000000000000000000000000000",
+        "reactions": {},
+        "expirationTimestamp": 0,
+        "markdown": true,
+        "threadId": 104
+      },
+      {
+        "id": 103,
+        "token": "abcd1234",
+        "actorType": "users",
+        "actorId": "homeassistant",
+        "actorDisplayName": "Home Assistant",
+        "timestamp": 1767225703,
+        "message": "You created the conversation",
+        "messageParameters": {},
+        "systemMessage": "conversation_created",
+        "messageType": "system",
+        "isReplyable": false,
+        "referenceId": "",
+        "reactions": {},
+        "expirationTimestamp": 0,
+        "markdown": false,
+        "threadId": 103
+      }
+    ]
+  }
+}

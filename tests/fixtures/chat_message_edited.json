@@ -1,0 +1,45 @@
+{
+  "ocs": {
+    "meta": {
+      "status": "ok",
+      "statuscode": 200,
+      "message": "OK"
+    },
+    "data": {
+      "id": 106,
+      "token": "abcd1234",
+      "actorType": "users",
+      "actorId": "homeassistant",
+      "actorDisplayName": "Home Assistant",
+      "timestamp": 1767225706,
+      "message": "You edited a message",
+      "messageParameters": {},
+      "systemMessage": "message_edited",
+      "messageType": "system",
+      "isReplyable": false,
+      "referenceId": "",
+      "reactions": {},
+      "expirationTimestamp": 0,
+      "markdown": false,
+      "threadId": 106,
+      "parent": {
+        "id": 101,
+        "token": "abcd1234",
+        "actorType": "users",
+        "actorId": "homeassistant",
+        "actorDisplayName": "Home Assistant",
+        "timestamp": 1767225701,
+        "message": "The door is closed again.",
+        "messageParameters": {},
+        "systemMessage": "",
+        "messageType": "comment",
+        "isReplyable": true,
+        "referenceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "reactions": {},
+        "expirationTimestamp": 0,
+        "markdown": true,
+        "threadId": 101
+      }
+    }
+  }
+}

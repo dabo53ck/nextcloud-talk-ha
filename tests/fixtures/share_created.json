@@ -1,0 +1,47 @@
+{
+  "ocs": {
+    "meta": {
+      "status": "ok",
+      "statuscode": 200,
+      "message": "OK"
+    },
+    "data": {
+      "id": "42",
+      "share_type": 10,
+      "uid_owner": "homeassistant",
+      "displayname_owner": "Home Assistant",
+      "permissions": 19,
+      "can_edit": true,
+      "can_delete": true,
+      "stime": 1767225600,
+      "parent": null,
+      "expiration": null,
+      "token": "",
+      "uid_file_owner": "homeassistant",
+      "note": "",
+      "label": null,
+      "displayname_file_owner": "Home Assistant",
+      "path": "/Talk/snapshot 2026-01-01 00-00-00 a1b2c3.jpg",
+      "item_type": "file",
+      "item_permissions": 27,
+      "is-mount-root": false,
+      "mount-type": "",
+      "mimetype": "image/jpeg",
+      "has_preview": true,
+      "storage_id": "home::homeassistant",
+      "storage": 2,
+      "item_source": 4711,
+      "file_source": 4711,
+      "file_parent": 4700,
+      "file_target": "/snapshot 2026-01-01 00-00-00 a1b2c3.jpg",
+      "item_size": 48213,
+      "item_mtime": 1767225600,
+      "share_with": "abcd1234",
+      "share_with_displayname": "Alex",
+      "share_with_link": "https://cloud.example.com/index.php/call/abcd1234",
+      "mail_send": 0,
+      "hide_download": 0,
+      "attributes": null
+    }
+  }
+}

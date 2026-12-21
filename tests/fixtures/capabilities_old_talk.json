@@ -1,0 +1,217 @@
+{
+  "ocs": {
+    "meta": {
+      "status": "ok",
+      "statuscode": 200,
+      "message": "OK"
+    },
+    "data": {
+      "version": {
+        "major": 31,
+        "minor": 0,
+        "micro": 9,
+        "string": "31.0.9",
+        "edition": "",
+        "extendedSupport": false
+      },
+      "capabilities": {
+        "core": {
+          "pollinterval": 60,
+          "webdav-root": "remote.php/webdav",
+          "reference-api": true,
+          "reference-regex": "",
+          "mod-rewrite-working": true
+        },
+        "files": {
+          "bigfilechunking": true,
+          "undelete": true,
+          "versioning": true
+        },
+        "files_sharing": {
+          "api_enabled": true
+        },
+        "spreed": {
+          "features": [
+            "audio",
+            "video",
+            "chat-v2",
+            "conversation-v4",
+            "guest-signaling",
+            "empty-group-room",
+            "guest-display-names",
+            "multi-room-users",
+            "favorites",
+            "last-room-activity",
+            "no-ping",
+            "system-messages",
+            "delete-messages",
+            "mention-flag",
+            "in-call-flags",
+            "conversation-call-flags",
+            "notification-levels",
+            "invite-groups-and-mails",
+            "locked-one-to-one-rooms",
+            "read-only-rooms",
+            "listable-rooms",
+            "chat-read-marker",
+            "chat-unread",
+            "webinary-lobby",
+            "start-call-flag",
+            "chat-replies",
+            "circles-support",
+            "force-mute",
+            "sip-support",
+            "sip-support-nopin",
+            "chat-read-status",
+            "phonebook-search",
+            "raise-hand",
+            "room-description",
+            "rich-object-sharing",
+            "temp-user-avatar-api",
+            "geo-location-sharing",
+            "voice-message-sharing",
+            "signaling-v3",
+            "publishing-permissions",
+            "clear-history",
+            "direct-mention-flag",
+            "notification-calls",
+            "conversation-permissions",
+            "rich-object-list-media",
+            "rich-object-delete",
+            "unified-search",
+            "chat-permission",
+            "silent-send",
+            "silent-call",
+            "send-call-notification",
+            "talk-polls",
+            "breakout-rooms-v1",
+            "recording-v1",
+            "avatar",
+            "chat-get-context",
+            "single-conversation-status",
+            "chat-keep-notifications",
+            "typing-privacy",
+            "remind-me-later",
+            "bots-v1",
+            "markdown-messages",
+            "media-caption",
+            "session-state",
+            "note-to-self",
+            "recording-consent",
+            "sip-support-dialout",
+            "delete-messages-unlimited",
+            "edit-messages",
+            "silent-send-state",
+            "chat-read-last",
+            "federation-v1",
+            "federation-v2",
+            "ban-v1",
+            "chat-reference-id",
+            "mention-permissions",
+            "edit-messages-note-to-self",
+            "archived-conversations-v2",
+            "talk-polls-drafts",
+            "download-call-participants",
+            "email-csv-import",
+            "conversation-creation-password",
+            "call-notification-state-api",
+            "schedule-meeting",
+            "edit-draft-poll",
+            "conversation-creation-all",
+            "important-conversations",
+            "unbind-conversation",
+            "sip-direct-dialin",
+            "dashboard-event-rooms",
+            "mutual-calendar-events",
+            "upcoming-reminders",
+            "message-expiration",
+            "reactions"
+          ],
+          "features-local": [
+            "favorites",
+            "chat-read-status",
+            "listable-rooms",
+            "phonebook-search",
+            "temp-user-avatar-api",
+            "unified-search",
+            "avatar",
+            "remind-me-later",
+            "note-to-self",
+            "archived-conversations-v2",
+            "call-notification-state-api",
+            "schedule-meeting",
+            "conversation-creation-all",
+            "important-conversations",
+            "sip-direct-dialin",
+            "dashboard-event-rooms",
+            "mutual-calendar-events",
+            "upcoming-reminders"
+          ],
+          "config": {
+            "attachments": {
+              "allowed": true,
+              "folder": "/Talk"
+            },
+            "call": {
+              "enabled": true,
+              "breakout-rooms": true,
+              "recording": false,
+              "recording-consent": 0,
+              "supported-reactions": [
+                "❤️",
+                "🎉",
+                "👏",
+                "👋",
+                "👍",
+                "👎"
+              ],
+              "can-upload-background": true,
+              "sip-enabled": false,
+              "sip-dialout-enabled": false,
+              "can-enable-sip": false,
+              "start-without-media": false,
+              "max-duration": 0,
+              "blur-virtual-background": false
+            },
+            "chat": {
+              "max-length": 32000,
+              "read-privacy": 0,
+              "has-translation-providers": false,
+              "typing-privacy": 0,
+              "summary-threshold": 100
+            },
+            "conversations": {
+              "can-create": true,
+              "force-passwords": false,
+              "list-style": "two-lines",
+              "description-length": 2000,
+              "retention-event": 28,
+              "retention-phone": 7,
+              "retention-instant-meetings": 1
+            },
+            "federation": {
+              "enabled": false,
+              "incoming-enabled": false,
+              "outgoing-enabled": false,
+              "only-trusted-servers": true
+            },
+            "previews": {
+              "max-gif-size": 3145728
+            },
+            "signaling": {
+              "session-ping-limit": 200,
+              "mode": "internal"
+            }
+          },
+          "config-local": {
+            "attachments": [
+              "allowed",
+              "folder"
+            ]
+          },
+          "version": "21.1.4"
+        }
+      }
+    }
+  }
+}

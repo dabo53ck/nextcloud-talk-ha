@@ -1,0 +1,118 @@
+"""The Nextcloud Talk integration.
+
+One config entry per Nextcloud account that Home Assistant sends from.
+Every conversation is a subentry with its own device and notify entity
+(``notify.py``), so there is never a default target. The actions are
+registered once in ``async_setup`` (``services.py``), not per entry.
+"""
+
+from __future__ import annotations
+
+import logging
+
+import aiohttp
+from homeassistant.const import CONF_URL, CONF_USERNAME, CONF_VERIFY_SSL, Platform
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.typing import ConfigType
+
+from .account import NextcloudTalkAccount
+from .api import NextcloudTalkClient, NextcloudTalkError
+from .const import CONF_APP_PASSWORD, CONF_APP_PASSWORD_CREATED, CONF_USER_ID, DOMAIN
+from .models import NextcloudTalkConfigEntry, NextcloudTalkData, async_create_session
+from .services import async_setup_services
+
+_LOGGER = logging.getLogger(__name__)
+
+PLATFORMS: list[Platform] = [Platform.NOTIFY]
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Register the actions, once for all accounts."""
+    async_setup_services(hass)
+    return True
+
+
+def _client(
+    entry: NextcloudTalkConfigEntry, session: aiohttp.ClientSession
+) -> NextcloudTalkClient:
+    """Build the signed-in client from the entry data."""
+    return NextcloudTalkClient(
+        session,
+        entry.data[CONF_URL],
+        entry.data[CONF_USERNAME],
+        entry.data[CONF_APP_PASSWORD],
+        entry.data[CONF_USER_ID],
+    )
+
+
+async def async_setup_entry(
+    hass: HomeAssistant, entry: NextcloudTalkConfigEntry
+) -> None:
+    """Read the account, then set up one notify entity per conversation.
+
+    Without an answer from Nextcloud the entry loads anyway
+    (``account.py``): its entities stay available and the actions report
+    the outage, instead of Home Assistant skipping them without notice.
+    """
+    # Created inside the setup, the session is detached again when the
+    # entry unloads or the setup fails.
+    client = _client(entry, async_create_session(hass, entry.data[CONF_VERIFY_SSL]))
+    account = NextcloudTalkAccount(hass, entry, client)
+    entry.async_on_unload(account.async_stop)
+    await account.async_start()
+    entry.runtime_data = NextcloudTalkData(client=client, account=account)
+
+    entry.async_on_unload(entry.add_update_listener(_async_update_listener))
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+
+
+async def _async_update_listener(
+    hass: HomeAssistant, entry: NextcloudTalkConfigEntry
+) -> None:
+    """Reload after a change to the entry or to one of its conversations.
+
+    Adding, removing or renaming a subentry only saves the entry; without a
+    reload the notify platform would not add or drop the entity.
+
+    Every saved change reloads, so state that changes while running (such
+    as the ID of the last message read) belongs in ``runtime_data``, never
+    in the entry or subentry data.
+    """
+    await hass.config_entries.async_reload(entry.entry_id)
+
+
+async def async_unload_entry(
+    hass: HomeAssistant, entry: NextcloudTalkConfigEntry
+) -> None:
+    """Unload the notify entities; the session goes with the entry."""
+    await hass.config_entries.async_unload_platforms_or_raise(entry, PLATFORMS)
+
+
+async def async_remove_entry(
+    hass: HomeAssistant, entry: NextcloudTalkConfigEntry
+) -> None:
+    """Delete the app password the browser sign-in created for this entry.
+
+    Only passwords Home Assistant created itself: one typed in by hand may
+    also be used by something else. It is the last request ever made with
+    it, so a failure is only logged.
+    """
+    if not entry.data.get(CONF_APP_PASSWORD_CREATED):
+        return
+    # The entry is already unloaded here, so its session is gone.
+    session = async_create_session(
+        hass, entry.data[CONF_VERIFY_SSL], auto_cleanup=False
+    )
+    try:
+        await _client(entry, session).async_revoke_app_password()
+    except NextcloudTalkError as err:
+        _LOGGER.warning(
+            "Could not delete the app password of Home Assistant in Nextcloud "
+            "(%s); remove it under Settings → Security",
+            err,
+        )
+    finally:
+        session.detach()

@@ -1,0 +1,482 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Nextcloud verbinden",
+        "description": "Home Assistant schickt Nachrichten von einem Nextcloud-Konto an Talk. Nimm am besten ein eigenes Konto für Home Assistant, denn für Nachrichten vom eigenen Konto bekommst du keine Benachrichtigung.\n\nWähle **Anmelden**, um im Browser weiterzumachen.",
+        "data": {
+          "url": "Nextcloud-Adresse",
+          "verify_ssl": "SSL-Zertifikat überprüfen"
+        },
+        "data_description": {
+          "url": "Die Adresse, mit der du Nextcloud im Browser öffnest, zum Beispiel cloud.example.com. Ohne http:// davor nutzt Home Assistant https.",
+          "verify_ssl": "Schalte das nur aus, wenn Nextcloud ein selbst signiertes Zertifikat nutzt."
+        },
+        "sections": {
+          "manual": {
+            "name": "Anmeldung im Browser klappt nicht?",
+            "description": "Gib stattdessen ein App-Passwort ein. Melde dich dazu in Nextcloud mit dem Konto für Home Assistant an und erstelle es unter „Einstellungen → Sicherheit → Geräte & Sitzungen“ mit „Neues App-Passwort erstellen“.",
+            "data": {
+              "username": "Anmeldename",
+              "app_password": "App-Passwort"
+            },
+            "data_description": {
+              "username": "Nextcloud zeigt ihn zusammen mit dem neuen App-Passwort an.",
+              "app_password": "Nextcloud zeigt es nur einmal an, direkt nach dem Erstellen."
+            }
+          }
+        },
+        "submit": "Anmelden"
+      },
+      "login": {
+        "title": "Bei Nextcloud anmelden",
+        "description": "Melde dich im neuen Browser-Tab mit dem Konto für Home Assistant bei Nextcloud an und wähle **Zugriff gewähren**. Kein neuer Tab, oder Nextcloud zeigt dein eigenes Konto? Öffne [die Anmeldeseite]({login_url}) in einem privaten Fenster.\n\nDanach geht es hier von selbst weiter. Die Anmeldung läuft nach 20 Minuten ab.\n\nDie Seite öffnet sich nicht oder zeigt einen Fehler? Schließ diesen Dialog, fang neu an und gib unter **Anmeldung im Browser klappt nicht?** ein App-Passwort ein."
+      },
+      "confirm": {
+        "title": "Ist das das richtige Konto?",
+        "description": "Angemeldet als **{display_name}** ({user_id}) auf {host}.\n\nAlle Nachrichten von Home Assistant kommen von diesem Konto. Für Nachrichten vom eigenen Konto schickt Nextcloud keine Benachrichtigung, nimm hier also nicht dein persönliches Konto.\n\nDanach fügst du mit **Unterhaltung hinzufügen** die Unterhaltungen hinzu, an die Home Assistant schreiben soll.",
+        "menu_options": {
+          "use_account": "Dieses Konto verwenden",
+          "other_account": "Mit einem anderen Konto anmelden"
+        },
+        "menu_option_descriptions": {
+          "use_account": "Home Assistant schickt alle Nachrichten von diesem Konto.",
+          "other_account": "Zurück zur Anmeldung. Home Assistant vergisst dieses Konto und löscht das App-Passwort, das es dafür erstellt hat. Für ein anderes Konto öffne die Anmeldeseite im Browser in einem privaten Fenster."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Neu anmelden",
+        "description": "Nextcloud nimmt die Anmeldung von **{name}** nicht mehr an. Wähle **Anmelden**, um dich im Browser mit demselben Konto neu anzumelden.",
+        "sections": {
+          "manual": {
+            "name": "Anmeldung im Browser klappt nicht?",
+            "description": "Gib stattdessen ein App-Passwort ein. Melde dich dazu in Nextcloud mit dem Konto für Home Assistant an und erstelle es unter „Einstellungen → Sicherheit → Geräte & Sitzungen“ mit „Neues App-Passwort erstellen“.",
+            "data": {
+              "username": "Anmeldename",
+              "app_password": "App-Passwort"
+            },
+            "data_description": {
+              "username": "Nextcloud zeigt ihn zusammen mit dem neuen App-Passwort an.",
+              "app_password": "Nextcloud zeigt es nur einmal an, direkt nach dem Erstellen."
+            }
+          }
+        },
+        "submit": "Anmelden"
+      },
+      "reconfigure": {
+        "title": "Nextcloud-Adresse ändern",
+        "description": "Ändere die Adresse oder die Zertifikatsprüfung. Home Assistant bleibt mit demselben Konto angemeldet.",
+        "data": {
+          "url": "Nextcloud-Adresse",
+          "verify_ssl": "SSL-Zertifikat überprüfen"
+        },
+        "data_description": {
+          "url": "Die Adresse, mit der du Nextcloud im Browser öffnest, zum Beispiel cloud.example.com. Ohne http:// davor nutzt Home Assistant https.",
+          "verify_ssl": "Schalte das nur aus, wenn Nextcloud ein selbst signiertes Zertifikat nutzt."
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "Das ist keine gültige Adresse. Gib sie ohne Leerzeichen ein, zum Beispiel cloud.example.com oder https://cloud.example.com/nextcloud.",
+      "cannot_connect": "Keine Verbindung zu Nextcloud. Prüfe die Adresse und ob Home Assistant Nextcloud erreicht.",
+      "timeout": "Nextcloud hat nicht rechtzeitig geantwortet. Versuch es noch einmal.",
+      "ssl_error": "Das SSL-Zertifikat von Nextcloud wurde nicht angenommen. Nutzt Nextcloud ein selbst signiertes Zertifikat, schalte **SSL-Zertifikat überprüfen** aus.",
+      "no_https": "Nextcloud antwortet unter dieser Adresse nicht mit https. Hat deine Nextcloud kein https, gib die Adresse mit http:// davor ein.",
+      "not_nextcloud": "Unter dieser Adresse ist keine Nextcloud. Nimm die Adresse, mit der du Nextcloud im Browser öffnest.",
+      "not_installed": "Die Nextcloud unter dieser Adresse ist noch nicht eingerichtet. Schließe zuerst die Installation ab.",
+      "maintenance": "Nextcloud ist im Wartungsmodus oder wird gerade aktualisiert. Versuch es in ein paar Minuten noch einmal.",
+      "server_error": "Nextcloud hat einen Fehler gemeldet. Prüfe, ob Nextcloud im Browser funktioniert, und versuch es dann noch einmal.",
+      "invalid_response": "Home Assistant versteht die Antwort von Nextcloud nicht. Prüfe, ob das die Adresse ist, die du im Browser nutzt.",
+      "redirected_elsewhere": "Diese Adresse leitet auf {url} weiter. Ist das deine Nextcloud, gib stattdessen diese Adresse ein.",
+      "invalid_auth": "Nextcloud hat den Anmeldenamen oder das App-Passwort nicht angenommen. Prüf beides oder erstelle ein neues App-Passwort. Nach mehreren Fehlversuchen sperrt Nextcloud Anmeldungen von Home Assistant für eine Weile. Einfacher ist die Anmeldung im Browser: Lass dafür beide Felder leer.",
+      "brute_force": "Nach zu vielen Fehlversuchen sperrt Nextcloud Anmeldungen von Home Assistant für eine Weile. Warte 30 Minuten und versuch es dann noch einmal.",
+      "manual_incomplete": "Gib den Anmeldenamen und das App-Passwort ein, oder lass beide leer, um dich im Browser anzumelden.",
+      "login_failed": "Die Anmeldung im Browser hat nicht geklappt. Versuch es noch einmal, oder gib unter **Anmeldung im Browser klappt nicht?** ein App-Passwort ein.",
+      "login_timeout": "Die Anmeldung wurde nicht innerhalb von 20 Minuten abgeschlossen. Versuch es noch einmal.",
+      "talk_missing": "Auf dieser Nextcloud ist Talk nicht installiert. Bitte den Nextcloud-Admin darum, Talk unter **Apps** zu installieren, und versuch es dann noch einmal.",
+      "talk_disabled": "Talk ist für dieses Konto ausgeschaltet. Bitte den Nextcloud-Admin darum, es unter **Administrationseinstellungen → Talk → Beschränkung bei der Nutzung von Talk** zu erlauben, und versuch es dann noch einmal.",
+      "talk_too_old": "Talk {talk_version} ist zu alt. Diese Integration braucht Talk 19 (Nextcloud 29) oder neuer.",
+      "reconfigure_auth": "Die gespeicherte Anmeldung funktioniert unter dieser Adresse nicht. Ist das eine andere Nextcloud, lösche die Integration und füge sie neu hinzu.",
+      "wrong_account": "Du hast dich mit einem anderen Nextcloud-Konto angemeldet. Melde dich als **{user_id}** an, damit dieser Eintrag seine Unterhaltungen behält. Zeigt der Browser dein eigenes Konto, nimm ein privates Fenster.",
+      "unknown": "Unerwarteter Fehler. Details stehen im Protokoll von Home Assistant."
+    },
+    "abort": {
+      "already_configured": "Dieses Nextcloud-Konto ist in Home Assistant schon eingerichtet.",
+      "wrong_account": "Unter dieser Adresse gehört die gespeicherte Anmeldung zu einem anderen Nextcloud-Konto als **{user_id}**. Ist das eine andere Nextcloud, lösche die Integration und füge sie neu hinzu.",
+      "reauth_successful": "Wieder angemeldet. Home Assistant kann jetzt Nachrichten senden.",
+      "reconfigure_successful": "Die neue Adresse ist gespeichert."
+    }
+  },
+  "config_subentries": {
+    "conversation": {
+      "entry_type": "Unterhaltung",
+      "initiate_flow": {
+        "user": "Unterhaltung hinzufügen"
+      },
+      "step": {
+        "user": {
+          "title": "Unterhaltung hinzufügen",
+          "description": "Jede Unterhaltung bekommt eine eigene Benachrichtigungs-Entität. Nachrichten an diese Entität gehen nur in diese Unterhaltung.",
+          "menu_options": {
+            "person": "Einzelchat mit einer Person starten",
+            "conversation": "Unterhaltung auswählen"
+          },
+          "menu_option_descriptions": {
+            "person": "Home Assistant startet den Einzelchat, die Person sieht ihn in Talk.",
+            "conversation": "Eine Unterhaltung, in der das Home-Assistant-Konto schon ist, zum Beispiel ein Gruppenchat."
+          }
+        },
+        "person_only": {
+          "title": "Unterhaltung hinzufügen",
+          "description": "Jede Unterhaltung bekommt eine eigene Benachrichtigungs-Entität. Nachrichten an diese Entität gehen nur in diese Unterhaltung.\n\nDas Home-Assistant-Konto ist noch in keiner Unterhaltung, die du auswählen könntest. Soll Home Assistant in einen Gruppenchat schreiben, füge das Konto zuerst in Talk zum Gruppenchat hinzu und komm dann hierher zurück.",
+          "menu_options": {
+            "person": "Einzelchat mit einer Person starten"
+          },
+          "menu_option_descriptions": {
+            "person": "Home Assistant startet den Einzelchat, die Person sieht ihn in Talk."
+          }
+        },
+        "conversation": {
+          "title": "Unterhaltung auswählen",
+          "description": "Die Liste zeigt Unterhaltungen, in die Home Assistant schreiben darf und die noch nicht hinzugefügt sind. Soll Home Assistant in einen Gruppenchat schreiben, füge das Konto zuerst in Talk zum Gruppenchat hinzu.\n\nIn Gruppenchats benachrichtigt Talk oft nur bei @-Erwähnungen. Damit jede Nachricht eine Push-Benachrichtigung auslöst, öffnet jede Person die Unterhaltung in Talk und wählt **Unterhaltungseinstellungen → Benachrichtigungen → Alle Nachrichten**.",
+          "data": {
+            "conversation": "Unterhaltung"
+          },
+          "data_description": {
+            "conversation": "Nur Unterhaltungen, in die Home Assistant schreiben darf."
+          }
+        },
+        "person": {
+          "title": "Person suchen",
+          "data": {
+            "search": "Name, Benutzername oder E-Mail-Adresse"
+          },
+          "data_description": {
+            "search": "Manche Nextcloud-Server finden Personen nur über den vollen Namen oder die E-Mail-Adresse."
+          },
+          "submit": "Suchen"
+        },
+        "pick_person": {
+          "title": "Person auswählen",
+          "description": "Home Assistant öffnet den Einzelchat mit dieser Person oder nimmt den, den es schon gibt.",
+          "data": {
+            "person": "Person"
+          },
+          "data_description": {
+            "person": "Mit dieser Person wird der Einzelchat gestartet, falls es ihn noch nicht gibt."
+          },
+          "submit": "Hinzufügen"
+        }
+      },
+      "error": {
+        "cannot_connect": "Keine Verbindung zu Nextcloud. Versuch es später noch einmal.",
+        "api_error": "Nextcloud hat einen Fehler gemeldet. Versuch es später noch einmal. Details stehen im Protokoll von Home Assistant.",
+        "nobody_found": "Niemand gefunden. Prüfe die Schreibweise oder versuch es mit dem vollen Namen oder der E-Mail-Adresse.",
+        "person_not_found": "Nextcloud kennt diese Person nicht mehr. Such noch einmal.",
+        "chat_not_allowed": "Nextcloud lässt das Home-Assistant-Konto keinen Einzelchat mit dieser Person starten. Vielleicht hat der Nextcloud-Admin in den Teilen-Einstellungen eingeschränkt, welche Konten sich finden, zum Beispiel nur in derselben Gruppe. Bitte den Admin darum, beide Konten in eine gemeinsame Gruppe aufzunehmen oder diese Einschränkung aufzuheben."
+      },
+      "abort": {
+        "entry_not_loaded": "Das Nextcloud-Konto ist gerade nicht verbunden. Prüf es unter **Einstellungen → Geräte & Dienste → Nextcloud Talk**: Zeigt es einen Fehler und keine Anmeldung, wähle **Neu laden**. Versuch es dann noch einmal.",
+        "already_configured": "Diese Unterhaltung ist schon hinzugefügt.",
+        "cannot_connect": "Keine Verbindung zu Nextcloud. Versuch es später noch einmal.",
+        "auth_failed": "Nextcloud nimmt die Anmeldung nicht mehr an. Melde dich neu an, wenn Home Assistant dich darum bittet, und füge die Unterhaltung dann hinzu.",
+        "api_error": "Nextcloud hat einen Fehler gemeldet. Versuch es später noch einmal. Details stehen im Protokoll von Home Assistant."
+      }
+    }
+  },
+  "selector": {
+    "conversation_kind": {
+      "options": {
+        "one_to_one": "Einzelchat",
+        "group": "Gruppenchat",
+        "public": "öffentlicher Gruppenchat",
+        "federated": "auf einem anderen Server",
+        "other": "Unterhaltung"
+      }
+    }
+  },
+  "exceptions": {
+    "api_error": {
+      "message": "Nextcloud hat einen unerwarteten Fehler gemeldet. Details stehen im Protokoll von Home Assistant."
+    },
+    "attachment_empty": {
+      "message": "Der Anhang ist leer."
+    },
+    "attachment_too_large": {
+      "message": "Der Anhang ist größer als {max_size}. Wähl eine kleinere Datei."
+    },
+    "attachments_not_allowed": {
+      "message": "Dieses Nextcloud-Konto darf in Talk keine Dateien teilen (z. B. ein Gastkonto)."
+    },
+    "auth_failed": {
+      "message": "Nextcloud nimmt das App-Passwort nicht mehr an. Melde dich unter Einstellungen → Geräte & Dienste → Nextcloud Talk neu an."
+    },
+    "bad_request": {
+      "message": "Talk hat die Anfrage nicht angenommen. Prüf die Angaben in der Aktion. Details stehen im Protokoll von Home Assistant."
+    },
+    "brute_force": {
+      "message": "Nach zu vielen Fehlversuchen sperrt Nextcloud Anmeldungen von Home Assistant für eine Weile. Versuch es in 30 Minuten noch einmal."
+    },
+    "cannot_connect": {
+      "message": "Keine Verbindung zu Nextcloud. Prüf, ob Nextcloud läuft und Home Assistant es erreicht."
+    },
+    "download_failed": {
+      "message": "Der Anhang ließ sich nicht von {url} laden. Prüf, ob sich die Adresse im Browser öffnen lässt."
+    },
+    "edit_too_old": {
+      "message": "Talk kann Nachrichten nur bis 24 Stunden nach dem Senden bearbeiten. Schick stattdessen eine neue Nachricht."
+    },
+    "empty_message": {
+      "message": "Die Nachricht ist leer. Gib einen Text ein."
+    },
+    "federated_files": {
+      "message": "An Unterhaltungen auf einem anderen Nextcloud-Server lassen sich keine Dateien schicken."
+    },
+    "file_not_allowed": {
+      "message": "Home Assistant darf keine Dateien aus {folder} lesen. Dateien im Medienordner {media} gehen immer. Um den Ordner freizugeben, trag {folder} in der configuration.yaml unter homeassistant: → allowlist_external_dirs ein und starte Home Assistant neu."
+    },
+    "file_not_allowed_protected": {
+      "message": "Home Assistant darf keine Dateien aus {folder} lesen. In diesem Ordner können Passwörter, Schlüssel oder Systemdateien liegen, er bleibt deshalb gesperrt. Leg die Datei stattdessen in den Medienordner {media}."
+    },
+    "file_not_found": {
+      "message": "Unter {path} gibt es keine Datei."
+    },
+    "file_read_failed": {
+      "message": "{path} ließ sich nicht lesen. Prüf, ob Home Assistant die Datei öffnen darf."
+    },
+    "file_too_large": {
+      "message": "Die Datei ist zu groß für Nextcloud oder für einen Proxy davor."
+    },
+    "forbidden": {
+      "message": "Nextcloud hat das nicht erlaubt. Entweder darf Home Assistant in dieser Unterhaltung nicht schreiben, oder die Nachricht ist nicht von Home Assistant. Prüf die Berechtigungen des Home-Assistant-Kontos in den Unterhaltungseinstellungen in Talk."
+    },
+    "invalid_reaction": {
+      "message": "Eine Reaktion ist ein einzelnes Emoji, zum Beispiel 👍."
+    },
+    "invalid_response": {
+      "message": "Nextcloud hat unerwartet geantwortet. Prüf, ob Nextcloud im Browser funktioniert, und versuch es dann noch einmal."
+    },
+    "maintenance": {
+      "message": "Nextcloud ist im Wartungsmodus. Versuch es in ein paar Minuten noch einmal."
+    },
+    "media_not_supported": {
+      "message": "Das gewählte Medium lässt sich nicht als Datei senden."
+    },
+    "media_unavailable": {
+      "message": "Das gewählte Medium ließ sich nicht laden. Prüf, ob es das Medium noch gibt und, bei einer Kamera, ob sie eingeschaltet ist."
+    },
+    "message_rejected": {
+      "message": "Talk hat die Nachricht nicht angenommen. Details stehen eventuell im Nextcloud-Protokoll."
+    },
+    "message_too_long": {
+      "message": "Die Nachricht ist zu lang: {length} Zeichen, Talk erlaubt {max_length}."
+    },
+    "message_too_long_server": {
+      "message": "Die Nachricht ist zu lang für Talk. Kürz sie und versuch es noch einmal."
+    },
+    "multiple_attachments": {
+      "message": "Wähle nur einen Anhang: aus den Medien, eine Adresse oder einen Dateipfad."
+    },
+    "no_https": {
+      "message": "Nextcloud antwortet unter dieser Adresse nicht mit https. Hat deine Nextcloud kein https, wähl bei der Integration „Neu konfigurieren“ und gib die Adresse mit http:// davor ein."
+    },
+    "not_allowed": {
+      "message": "Diese Nachricht lässt sich nicht ändern."
+    },
+    "not_found": {
+      "message": "Nextcloud hat die Unterhaltung oder die Nachricht nicht gefunden. Vielleicht wurde sie gelöscht, oder Home Assistant ist nicht mehr in der Unterhaltung. Gibt es die Unterhaltung nicht mehr, entferne sie unter Einstellungen → Geräte & Dienste → Nextcloud Talk."
+    },
+    "not_nextcloud": {
+      "message": "Unter dieser Adresse ist keine Nextcloud."
+    },
+    "not_own_message": {
+      "message": "Diese Nachricht ist nicht von Home Assistant. Home Assistant bearbeitet und löscht nur eigene Nachrichten, prüf also die Nachrichten-ID."
+    },
+    "one_conversation": {
+      "message": "Wähle genau eine Unterhaltung, denn eine Nachrichten-ID gehört zu einer Unterhaltung. Das Ziel enthält {count}."
+    },
+    "partly_sent": {
+      "message": "An {sent} gesendet, aber nicht an {failed}. Details stehen im Protokoll von Home Assistant."
+    },
+    "precondition_failed": {
+      "message": "In dieser Unterhaltung ist die Lobby aktiv, deshalb kann Home Assistant gerade nicht schreiben. Mach das Home-Assistant-Konto zum Moderator oder schalte die Lobby in Talk aus."
+    },
+    "rate_limited": {
+      "message": "Nextcloud hat zu viele Anfragen von Home Assistant bekommen. Versuch es später noch einmal."
+    },
+    "reaction_not_found": {
+      "message": "An dieser Nachricht gibt es diese Reaktion von Home Assistant nicht, oder die Nachricht wurde gelöscht oder gehört nicht zu dieser Unterhaltung."
+    },
+    "reaction_rejected": {
+      "message": "Talk hat die Reaktion nicht angenommen. Eine Reaktion ist ein einzelnes Emoji, und manche Nachrichten nehmen keine an, zum Beispiel Systemnachrichten oder gelöschte."
+    },
+    "reactions_unsupported": {
+      "message": "Diese Nextcloud kann keine Reaktionen speichern."
+    },
+    "redirected_elsewhere": {
+      "message": "Diese Adresse leitet auf {url} weiter."
+    },
+    "reply_not_possible": {
+      "message": "Auf diese Nachricht kann Home Assistant nicht antworten. Nimm bei „Antwort auf“ die ID einer Nachricht aus derselben Unterhaltung, die nicht gelöscht und keine Systemnachricht ist."
+    },
+    "server_error": {
+      "message": "Nextcloud hat einen Serverfehler gemeldet. Prüf, ob Nextcloud im Browser funktioniert, und versuch es dann noch einmal."
+    },
+    "share_limit": {
+      "message": "Diese Nextcloud nimmt von einem Konto nur 20 Dateien in 10 Minuten an. Versuch es in ein paar Minuten noch einmal."
+    },
+    "ssl_error": {
+      "message": "Home Assistant akzeptiert das SSL-Zertifikat von Nextcloud nicht. Nutzt Nextcloud ein selbst signiertes Zertifikat, wähl bei der Integration „Neu konfigurieren“ und schalte „SSL-Zertifikat überprüfen“ aus."
+    },
+    "storage_full": {
+      "message": "Der Speicher des Home-Assistant-Kontos in Nextcloud ist voll. Bitte den Nextcloud-Admin um mehr Speicher. Löschst du alte Dateien im Talk-Ordner des Kontos, fehlen sie auch in den Nachrichten, mit denen sie verschickt wurden."
+    },
+    "talk_disabled": {
+      "message": "Talk ist für das Home-Assistant-Konto ausgeschaltet. Bitte den Nextcloud-Admin darum, es unter Administrationseinstellungen → Talk → Beschränkung bei der Nutzung von Talk zu erlauben. Wähl danach bei der Integration „Neu laden“."
+    },
+    "talk_missing": {
+      "message": "Auf dieser Nextcloud ist Talk nicht installiert. Bitte den Nextcloud-Admin darum, Talk zu installieren. Wähl danach bei der Integration „Neu laden“."
+    },
+    "talk_too_old": {
+      "message": "Talk {talk_version} ist zu alt. Diese Integration braucht Talk 19 (Nextcloud 29) oder neuer. Wähl nach dem Update bei der Integration „Neu laden“."
+    },
+    "timeout": {
+      "message": "Nextcloud hat nicht rechtzeitig geantwortet. Vielleicht hat es trotzdem geklappt. Schau in Talk nach, bevor du es noch einmal versuchst."
+    },
+    "unreachable": {
+      "message": "Nextcloud ist gerade nicht erreichbar, daher wurde nichts gesendet oder geändert. Prüf, ob Nextcloud läuft und Home Assistant es erreicht, und versuch es dann noch einmal."
+    },
+    "url_not_allowed": {
+      "message": "Home Assistant lädt Dateien nur von Adressen, die du freigibst. Um diese Adresse freizugeben, trag {url} in der configuration.yaml unter homeassistant: → allowlist_external_urls ein und starte Home Assistant neu."
+    },
+    "url_not_supported": {
+      "message": "Als Anhang gehen nur Adressen mit http oder https."
+    }
+  },
+  "issues": {
+    "conversation_gone": {
+      "title": "Unterhaltung {name} ist nicht mehr in Talk",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "{name} aus Home Assistant entfernen",
+            "description": "Talk führt die Unterhaltung {name} für das Home-Assistant-Konto nicht mehr. Sie wurde gelöscht, oder das Konto wurde aus ihr entfernt. Nachrichten an sie schlagen mit einem Fehler fehl.\n\nBrauchst du sie noch, füge das Home-Assistant-Konto in Talk wieder zur Unterhaltung hinzu. Die Meldung verschwindet dann von selbst, sobald Home Assistant wieder eine Nachricht an sie senden kann, oder beim nächsten Start von Home Assistant.\n\nSonst bestätige hier, um die Unterhaltung samt Entität aus Home Assistant zu entfernen. Nimm sie danach auch aus Automationen und Skripten, die an sie senden: Home Assistant überspringt eine fehlende Entität ohne Fehler."
+          }
+        }
+      }
+    },
+    "unreachable": {
+      "title": "Nextcloud ist nicht erreichbar",
+      "description": "Home Assistant erreicht Nextcloud für {title} nicht. Solange das so bleibt, schlagen Nachrichten an die Unterhaltungen dieses Kontos mit einem Fehler fehl.\n\nPrüf, ob Nextcloud läuft und Home Assistant die Adresse erreicht, vor allem nach Änderungen am Netzwerk oder an einem Proxy. Home Assistant prüft jede Minute neu, und die Meldung verschwindet von selbst, sobald Nextcloud antwortet."
+    },
+    "unreachable_blocked": {
+      "title": "Nextcloud sperrt Home Assistant",
+      "description": "Nach zu vielen Fehlversuchen sperrt Nextcloud Anmeldungen von der Adresse von Home Assistant für eine Weile. Deshalb schlagen Nachrichten an die Unterhaltungen von {title} mit einem Fehler fehl.\n\nDie Sperre endet von selbst, meist nach 30 Minuten. Kommt sie immer wieder, such nach einem Gerät oder einer App im selben Netzwerk, die sich mit einem alten Passwort anmeldet. Die Meldung verschwindet, sobald Nextcloud wieder antwortet."
+    },
+    "unreachable_certificate": {
+      "title": "Zertifikat von Nextcloud nicht akzeptiert",
+      "description": "Home Assistant akzeptiert das SSL-Zertifikat von Nextcloud für {title} nicht, deshalb schlagen Nachrichten an die Unterhaltungen dieses Kontos mit einem Fehler fehl. Vielleicht ist das Zertifikat abgelaufen, oder Nextcloud antwortet unter dieser Adresse nicht mehr mit https.\n\nErneuere das Zertifikat auf dem Server. Nutzt Nextcloud ein selbst signiertes Zertifikat, wähl bei der Integration „Neu konfigurieren“ und schalte „SSL-Zertifikat überprüfen“ aus. Hat deine Nextcloud wirklich kein https, wähl ebenfalls „Neu konfigurieren“ und gib die Adresse mit http:// davor ein. Die Meldung verschwindet von selbst, sobald die Verbindung wieder klappt."
+    }
+  },
+  "services": {
+    "send_message": {
+      "name": "Nachricht senden",
+      "description": "Sendet eine Nachricht an eine oder mehrere Talk-Unterhaltungen, auf Wunsch mit einem Bild oder einer anderen Datei. Die Antwort enthält die ID jeder Nachricht. Die brauchst du, um sie zu bearbeiten, zu löschen oder darauf zu reagieren.",
+      "fields": {
+        "message": {
+          "name": "Nachricht",
+          "description": "Der Text. Talk zeigt Markdown, zum Beispiel **fett** oder Listen. Mit Anhang steht der Text unter der Datei."
+        },
+        "title": {
+          "name": "Titel",
+          "description": "Steht fett in der ersten Zeile."
+        },
+        "attachment": {
+          "name": "Anhang",
+          "description": "Ein Bild, ein Video oder eine Audiodatei aus den Medien oder ein Schnappschuss einer Kamera. Für andere Dateien, etwa ein PDF, nimm „Dateipfad des Anhangs“."
+        },
+        "silent": {
+          "name": "Lautlos",
+          "description": "Ohne Push-Benachrichtigung senden."
+        },
+        "attachment_url": {
+          "name": "Adresse des Anhangs",
+          "description": "Adresse einer Datei, die statt eines Anhangs aus den Medien mitgeht. Home Assistant muss die Adresse unter allowlist_external_urls in der configuration.yaml freigeben."
+        },
+        "attachment_file": {
+          "name": "Dateipfad des Anhangs",
+          "description": "Pfad einer Datei auf dem Home-Assistant-Rechner, die statt eines Anhangs aus den Medien mitgeht, zum Beispiel ein Bild von camera.snapshot. Dateien im Medienordner, etwa /media/snapshot.jpg, gehen sofort. Dateien im Ordner www gehen auch, die kann aber jeder ohne Anmeldung abrufen."
+        },
+        "reply_to": {
+          "name": "Antwort auf",
+          "description": "ID einer Nachricht in derselben Unterhaltung, auf die diese Nachricht antwortet."
+        },
+        "reaction": {
+          "name": "Reaktion",
+          "description": "Ein Emoji, das Home Assistant gleich nach dem Senden an die Nachricht hängt. Ob das geklappt hat, steht in der Antwort unter reaction_added."
+        }
+      },
+      "sections": {
+        "advanced": {
+          "name": "Weitere Optionen"
+        }
+      }
+    },
+    "edit_message": {
+      "name": "Nachricht bearbeiten",
+      "description": "Ändert den Text einer Nachricht von Home Assistant oder den Text unter einer Datei. Talk erlaubt das bis 24 Stunden nach dem Senden. Wähle genau eine Unterhaltung.",
+      "fields": {
+        "message_id": {
+          "name": "Nachrichten-ID",
+          "description": "Die Nachrichten-ID aus der Antwort der Aktion „Nachricht senden“."
+        },
+        "message": {
+          "name": "Nachricht",
+          "description": "Der neue Text."
+        },
+        "title": {
+          "name": "Titel",
+          "description": "Steht fett in der ersten Zeile."
+        }
+      }
+    },
+    "delete_message": {
+      "name": "Nachricht löschen",
+      "description": "Löscht eine Nachricht von Home Assistant für alle in der Unterhaltung. Wähle genau eine Unterhaltung.",
+      "fields": {
+        "message_id": {
+          "name": "Nachrichten-ID",
+          "description": "Die Nachrichten-ID aus der Antwort der Aktion „Nachricht senden“."
+        }
+      }
+    },
+    "add_reaction": {
+      "name": "Reaktion hinzufügen",
+      "description": "Fügt einer Nachricht eine Emoji-Reaktion von Home Assistant hinzu. Wähle genau eine Unterhaltung.",
+      "fields": {
+        "message_id": {
+          "name": "Nachrichten-ID",
+          "description": "Die Nachrichten-ID aus der Antwort der Aktion „Nachricht senden“."
+        },
+        "reaction": {
+          "name": "Reaktion",
+          "description": "Ein einzelnes Emoji, zum Beispiel 👍."
+        }
+      }
+    },
+    "remove_reaction": {
+      "name": "Reaktion entfernen",
+      "description": "Entfernt eine Reaktion, die Home Assistant an eine Nachricht gehängt hat. Wähle genau eine Unterhaltung.",
+      "fields": {
+        "message_id": {
+          "name": "Nachrichten-ID",
+          "description": "Die Nachrichten-ID aus der Antwort der Aktion „Nachricht senden“."
+        },
+        "reaction": {
+          "name": "Reaktion",
+          "description": "Das Emoji, das entfernt werden soll."
+        }
+      }
+    }
+  }
+}
