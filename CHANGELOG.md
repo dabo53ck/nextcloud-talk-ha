@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **An AI agent sees the quoted message of a reply.** It now gets the quote
+  in front of the question. Before, the quote went in as an extra
+  instruction, which small models tend to miss and which stayed for every
+  later message of the conversation.
+
 ## [v0.1.0-rc.3] - 2026-12-21
 
 ### Added

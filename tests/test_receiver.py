@@ -831,7 +831,7 @@ async def test_assist_answers_one_to_one(
     assert args[3].user_id is None
     assert kwargs["agent_id"] == AI_AGENT
     assert kwargs["language"] == "en"
-    assert kwargs["extra_system_prompt"] is None
+    assert kwargs.get("extra_system_prompt") is None
     device = dr.async_get(hass).async_get_device_by_identifier(
         (DOMAIN, f"{ENTRY_ID}_{SUBENTRY_ID}"), ENTRY_ID
     )
@@ -972,17 +972,53 @@ async def test_assist_prefers_local(
 
 
 async def test_assist_gets_quote(
-    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, assist: AsyncMock
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    assist: AsyncMock,
+    pipeline: SimpleNamespace,
 ) -> None:
-    """A reply to a message of Home Assistant tells the AI what it quotes."""
+    """The AI reads the quoted message in the text of a reply.
+
+    Only in that one message: Home Assistant would keep an extra system
+    prompt for the rest of the conversation. The local agent gets the
+    question alone, which it can match.
+    """
+    pipeline.prefer_local_intents = True
+    assist.side_effect = [not_understood(), answer_of("Alex."), answer_of("Yes.")]
+    entry = entry_with({CONF_MESSAGES: MESSAGES_ASSIST})
+    chat = await start(hass, aioclient_mock, entry)
+    quoted = from_home_assistant(99)
+
+    await chat.answer(message(101, "Who is it?", parent=quoted))
+    await answers_done(entry)
+    pipeline.prefer_local_intents = False
+    await chat.answer(message(102, "Still there?"))
+    await answers_done(entry)
+
+    local, ai, follow_up = assist.call_args_list
+    assert local.args[1] == "Who is it?"
+    assert ai.args[1] == f'[Reply to: "{quoted["message"]}"]\nWho is it?'
+    assert follow_up.args[1] == "Still there?"
+    for call in assist.call_args_list:
+        assert call.kwargs.get("extra_system_prompt") is None
+
+
+async def test_local_assistant_gets_question_only(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    assist: AsyncMock,
+    pipeline: SimpleNamespace,
+) -> None:
+    """When Home Assistant's own agent is the assistant, it gets no quote."""
+    pipeline.conversation_engine = conversation.HOME_ASSISTANT_AGENT
     entry = entry_with({CONF_MESSAGES: MESSAGES_ASSIST})
     chat = await start(hass, aioclient_mock, entry)
 
-    await chat.answer(message(101, "Who is it?", parent=from_home_assistant(99)))
+    await chat.answer(message(101, "Turn it off", parent=from_home_assistant(99)))
     await answers_done(entry)
 
-    assert assist.call_args.args[1] == "Who is it?"
-    assert "Motion in the garden" in assist.call_args.kwargs["extra_system_prompt"]
+    assist.assert_awaited_once()
+    assert assist.call_args.args[1] == "Turn it off"
 
 
 async def test_assist_person_and_assistant(

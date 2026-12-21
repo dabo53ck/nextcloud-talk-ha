@@ -37,12 +37,11 @@ _HAND_ON: Final = frozenset(
     }
 )
 
-# The AI gets the message someone replied to as extra instructions, so the
-# question itself reaches the local agent unchanged.
-QUOTE_PROMPT: Final = (
-    "The user is replying to this earlier message in the chat. Use it to "
-    "understand the question:\n{quote}"
-)
+# How the AI gets the message someone replied to: in the text of that one
+# message, as chat apps show a reply. An extra system prompt would stay in
+# the conversation for every later message, and small models tend to miss
+# it at the end of a long prompt.
+QUOTE_FORMAT: Final = '[Reply to: "{quote}"]\n{question}'
 
 
 def assist_available(hass: HomeAssistant) -> bool:
@@ -75,7 +74,8 @@ async def async_ask(
     """Ask Assist and return the text of its answer ("" if it has none).
 
     ``pipeline_id`` None means the preferred assistant; so does a chosen one
-    that was deleted. ``chat`` names the Talk chat in the log.
+    that was deleted. ``chat`` names the Talk chat in the log. ``quote`` is
+    the text of the message replied to; only an AI agent gets it.
     """
     # Imported only when Assist answers: sending messages has to work even
     # where Assist or the packages it needs are missing.
@@ -108,6 +108,9 @@ async def async_ask(
         if pipeline.conversation_language == MATCH_ALL
         else pipeline.conversation_language
     )
+    if quote and agent_id != conversation.HOME_ASSISTANT_AGENT:
+        # Home Assistant's own agent could no longer match the sentence.
+        question = QUOTE_FORMAT.format(quote=quote, question=question)
     result = await conversation.async_converse(
         hass,
         question,
@@ -116,7 +119,6 @@ async def async_ask(
         language=language,
         agent_id=agent_id,
         device_id=device_id,
-        extra_system_prompt=QUOTE_PROMPT.format(quote=quote) if quote else None,
     )
     return _speech(result)
 
