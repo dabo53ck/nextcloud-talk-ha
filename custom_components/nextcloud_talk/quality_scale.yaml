@@ -6,19 +6,23 @@ rules:
   # Bronze
   action-setup: done
   appropriate-polling:
-    status: exempt
+    status: done
     comment: >-
-      Nothing is polled; the integration only sends. Only while Nextcloud
-      cannot be reached does one request a minute check whether it is back
-      (account.py).
+      Nothing is polled at an interval. A conversation that receives
+      messages keeps one long poll open, which Talk answers as soon as a
+      message arrives or after 30 seconds (receiver.py); an empty answer
+      that comes back at once is followed by a pause of a second. While
+      Nextcloud cannot be reached, one request a minute checks whether it
+      is back (account.py).
   brands:
     status: done
     comment: Icons in custom_components/nextcloud_talk/brand/.
   common-modules:
     status: done
     comment: >-
-      One platform with one entity class and no coordinator, as nothing is
-      polled. Runtime data and the HTTP session live in models.py.
+      No coordinator, as nothing is polled at an interval. The device and
+      IDs that the notify and event entities share live in entity.py,
+      runtime data and the HTTP session in models.py.
   config-flow: done
   config-flow-test-coverage: done
   dependency-transparency:
@@ -35,8 +39,10 @@ rules:
     status: exempt
     comment: The integration provides no triggers.
   entity-event-setup:
-    status: exempt
-    comment: The entities subscribe to no events.
+    status: done
+    comment: >-
+      The event entity connects to the dispatcher signal of its receiver in
+      async_added_to_hass and disconnects with async_on_remove.
   entity-unique-id: done
   has-entity-name: done
   runtime-data: done
@@ -60,8 +66,11 @@ rules:
   action-exceptions: done
   config-entry-unloading: done
   docs-configuration-parameters:
-    status: exempt
-    comment: There is no options flow; conversations are subentries.
+    status: done
+    comment: >-
+      There is no options flow. What a conversation does with messages, and
+      the assistant and person for Assist, are set when it is added or with
+      Reconfigure; the README describes them.
   docs-installation-parameters: done
   entity-unavailable:
     status: exempt
@@ -90,9 +99,7 @@ rules:
   discovery-update-info:
     status: exempt
     comment: No discovery, see above.
-  docs-data-update:
-    status: exempt
-    comment: No data is fetched or updated; the integration only sends.
+  docs-data-update: done
   docs-examples: done
   docs-known-limitations: done
   docs-supported-devices:
@@ -111,23 +118,36 @@ rules:
       device right away.
   entity-category:
     status: exempt
-    comment: The only entity per conversation is its main entity.
+    comment: >-
+      Neither entity is a configuration or diagnostic entity: the notify
+      entity sends, the event entity reports messages.
   entity-device-class:
     status: exempt
-    comment: Notify entities have no device classes.
+    comment: >-
+      Notify entities have no device classes, and none of the event device
+      classes (button, doorbell, motion) fits a message.
   entity-disabled-by-default:
     status: exempt
-    comment: The only entity per conversation is needed to send to it.
+    comment: >-
+      The notify entity is needed to send. The event entity exists only
+      when someone chose to receive messages in the conversation.
   entity-translations:
-    status: exempt
-    comment: The notify entity uses the device name (name None).
+    status: done
+    comment: >-
+      The event entity has a translated name. The notify entity uses the
+      device name (name None), which is the name of the conversation.
   exception-translations:
     status: done
     comment: >-
       The texts say what to do. Technical reasons from Nextcloud are English,
       so they go to the log instead of into the text.
   icon-translations: done
-  reconfiguration-flow: done
+  reconfiguration-flow:
+    status: done
+    comment: >-
+      Both the account and each conversation can be reconfigured. For a
+      conversation, that is what Home Assistant does with its messages and
+      the settings for Assist.
   repair-issues:
     status: done
     comment: >-

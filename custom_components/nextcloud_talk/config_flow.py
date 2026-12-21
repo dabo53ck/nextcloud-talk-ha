@@ -37,9 +37,14 @@ from homeassistant.const import CONF_TOKEN, CONF_URL, CONF_USERNAME, CONF_VERIFY
 from homeassistant.core import callback
 from homeassistant.data_entry_flow import FlowResultType, UnknownFlow, section
 from homeassistant.helpers.selector import (
+    AssistPipelineSelector,
+    AssistPipelineSelectorConfig,
+    EntitySelector,
+    EntitySelectorConfig,
     SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
+    SelectSelectorMode,
     TextSelector,
     TextSelectorConfig,
     TextSelectorType,
@@ -75,14 +80,21 @@ from .api import (
     async_poll_login_flow,
     async_start_login_flow,
 )
+from .assist import assist_available
 from .const import (
     CONF_APP_PASSWORD,
     CONF_APP_PASSWORD_CREATED,
+    CONF_ASSISTANT,
     CONF_FEDERATED,
+    CONF_MESSAGES,
+    CONF_PERSON,
     CONF_USER_ID,
     DOMAIN,
     LOGIN_FLOW_TIMEOUT,
     LOGIN_POLL_INTERVAL,
+    MESSAGES_ASSIST,
+    MESSAGES_EVENTS,
+    MESSAGES_SEND_ONLY,
     SECTION_MANUAL,
     SUBENTRY_TYPE_CONVERSATION,
 )
@@ -91,8 +103,11 @@ from .models import NextcloudTalkConfigEntry, async_create_session
 _LOGGER = logging.getLogger(__name__)
 
 CONF_CONVERSATION = "conversation"
-CONF_PERSON = "person"
+CONF_PICK_PERSON = "person"
 CONF_SEARCH = "search"
+
+# What the assistant picker sends for "Preferred" in some frontend versions.
+_PREFERRED_PIPELINE = frozenset({"", "preferred"})
 
 # Labels for the kind of conversation in the list, translated under
 # selector.conversation_kind (Talk's room types plus "on another server").
@@ -837,6 +852,8 @@ class ConversationFlowHandler(ConfigSubentryFlow):
         super().__init__()
         self._rooms: dict[str, Room] = {}
         self._people: dict[str, UserMatch] = {}
+        self._room: Room | None = None
+        self._data: dict[str, Any] = {}
 
     @property
     def _entry(self) -> NextcloudTalkConfigEntry:
@@ -902,11 +919,7 @@ class ConversationFlowHandler(ConfigSubentryFlow):
         if user_input is not None and (
             room := self._rooms.get(user_input[CONF_CONVERSATION])
         ):
-            return self.async_create_entry(
-                title=room.display_name,
-                data=_subentry_data(room),
-                unique_id=room.token,
-            )
+            return await self._async_chosen(room)
         kinds = await self._async_kind_labels()
         options = [
             SelectOptionDict(
@@ -968,7 +981,7 @@ class ConversationFlowHandler(ConfigSubentryFlow):
         if user_input is not None:
             try:
                 room = await self._entry.runtime_data.client.async_create_one_to_one(
-                    user_input[CONF_PERSON]
+                    user_input[CONF_PICK_PERSON]
                 )
             except NextcloudTalkAuthError as err:
                 return self._async_abort_for(err)
@@ -981,11 +994,7 @@ class ConversationFlowHandler(ConfigSubentryFlow):
             else:
                 # Talk returns the chat that exists if there is one; if it
                 # is already added, Home Assistant aborts on the unique ID.
-                return self.async_create_entry(
-                    title=room.display_name,
-                    data=_subentry_data(room),
-                    unique_id=room.token,
-                )
+                return await self._async_chosen(room)
         options = [
             SelectOptionDict(value=person.id, label=_person_label(person))
             for person in self._people.values()
@@ -994,12 +1003,138 @@ class ConversationFlowHandler(ConfigSubentryFlow):
             step_id="pick_person",
             data_schema=vol.Schema(
                 {
-                    vol.Required(CONF_PERSON): SelectSelector(
+                    vol.Required(CONF_PICK_PERSON): SelectSelector(
                         SelectSelectorConfig(options=options)
                     )
                 }
             ),
             errors=errors,
+        )
+
+    # -- what Home Assistant does with messages in the conversation ----------
+
+    async def _async_chosen(self, room: Room) -> SubentryFlowResult:
+        """Ask next what Home Assistant does with the messages.
+
+        Conversations on another server only send: Home Assistant gets no
+        messages from them.
+        """
+        # Checked before the questions, so nobody answers them for a
+        # conversation that is already added.
+        if any(
+            subentry.unique_id == room.token
+            for subentry in self._entry.subentries.values()
+        ):
+            return self.async_abort(reason="already_configured")
+        self._room = room
+        self._data = _subentry_data(room)
+        if room.is_federated:
+            return self._async_finish()
+        return await self.async_step_messages()
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """Change what Home Assistant does with messages in a conversation."""
+        subentry = self._get_reconfigure_subentry()
+        if subentry.data.get(CONF_FEDERATED, False):
+            return self.async_abort(reason="federated_send_only")
+        if self._entry.state is not ConfigEntryState.LOADED:
+            return self.async_abort(reason="entry_not_loaded")
+        try:
+            rooms = await self._entry.runtime_data.client.async_get_rooms()
+        except NextcloudTalkError as err:
+            return self._async_abort_for(err)
+        token = subentry.data[CONF_TOKEN]
+        room = next((room for room in rooms if room.token == token), None)
+        if room is None:
+            return self.async_abort(reason="conversation_gone")
+        self._room = room
+        self._data = dict(subentry.data)
+        return await self.async_step_messages()
+
+    async def async_step_messages(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """Only send, also report messages, or let Assist answer as well."""
+        assert self._room is not None
+        if user_input is not None:
+            self._data[CONF_MESSAGES] = user_input[CONF_MESSAGES]
+            if user_input[CONF_MESSAGES] == MESSAGES_ASSIST:
+                return await self.async_step_assistant()
+            self._data.pop(CONF_ASSISTANT, None)
+            self._data.pop(CONF_PERSON, None)
+            return self._async_finish()
+        current = self._data.get(CONF_MESSAGES, MESSAGES_SEND_ONLY)
+        modes = [MESSAGES_SEND_ONLY, MESSAGES_EVENTS]
+        # Kept in the list when it is set, so a reconfigure does not change it
+        # behind the person's back while Assist is not loaded.
+        if current == MESSAGES_ASSIST or (
+            _assist_possible(self._room) and assist_available(self.hass)
+        ):
+            modes.append(MESSAGES_ASSIST)
+        return self.async_show_form(
+            step_id="messages",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_MESSAGES, default=current): SelectSelector(
+                        SelectSelectorConfig(
+                            options=modes,
+                            translation_key="messages",
+                            mode=SelectSelectorMode.LIST,
+                        )
+                    )
+                }
+            ),
+            description_placeholders={"conversation": self._room.display_name},
+        )
+
+    async def async_step_assistant(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """Which assistant answers, and in a one-to-one chat, for whom."""
+        assert self._room is not None
+        one_to_one = self._room.room_type is RoomType.ONE_TO_ONE
+        if user_input is not None:
+            pipeline = user_input.get(CONF_ASSISTANT)
+            if pipeline and pipeline not in _PREFERRED_PIPELINE:
+                self._data[CONF_ASSISTANT] = pipeline
+            else:
+                self._data.pop(CONF_ASSISTANT, None)
+            if one_to_one and (person := user_input.get(CONF_PERSON)):
+                self._data[CONF_PERSON] = person
+            else:
+                self._data.pop(CONF_PERSON, None)
+            return self._async_finish()
+        fields: dict[Any, Any] = {
+            vol.Optional(CONF_ASSISTANT): AssistPipelineSelector(
+                AssistPipelineSelectorConfig()
+            )
+        }
+        if one_to_one:
+            fields[vol.Optional(CONF_PERSON)] = EntitySelector(
+                EntitySelectorConfig(domain="person")
+            )
+        return self.async_show_form(
+            step_id="assistant",
+            data_schema=self.add_suggested_values_to_schema(
+                vol.Schema(fields), self._data
+            ),
+            description_placeholders={"conversation": self._room.display_name},
+        )
+
+    @callback
+    def _async_finish(self) -> SubentryFlowResult:
+        """Add the conversation, or save the change to it."""
+        assert self._room is not None
+        if self.source == SOURCE_RECONFIGURE:
+            return self.async_update_and_abort(
+                self._entry, self._get_reconfigure_subentry(), data=self._data
+            )
+        return self.async_create_entry(
+            title=self._room.display_name,
+            data=self._data,
+            unique_id=self._room.token,
         )
 
 
@@ -1026,6 +1161,19 @@ def _subentry_data(room: Room) -> dict[str, Any]:
     only be refused after the upload.
     """
     return {CONF_TOKEN: room.token, CONF_FEDERATED: room.is_federated}
+
+
+def _assist_possible(room: Room) -> bool:
+    """Whether Assist may answer in the conversation.
+
+    Never in public conversations, which anyone with the link can join, and
+    never in conversations on another server, of which Home Assistant gets
+    no messages.
+    """
+    return not room.is_federated and room.room_type in (
+        RoomType.ONE_TO_ONE,
+        RoomType.GROUP,
+    )
 
 
 def _kind(room: Room) -> str:

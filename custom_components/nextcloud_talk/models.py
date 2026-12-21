@@ -6,7 +6,8 @@ config flow can import the entry type without importing the setup module.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 import aiohttp
 from homeassistant.config_entries import ConfigEntry
@@ -16,6 +17,9 @@ from homeassistant.helpers.aiohttp_client import async_create_clientsession
 from .account import NextcloudTalkAccount
 from .api import NextcloudTalkClient, TalkCapabilities, User
 
+if TYPE_CHECKING:
+    from .receiver import ConversationReceiver
+
 
 @dataclass(slots=True)
 class NextcloudTalkData:
@@ -23,10 +27,13 @@ class NextcloudTalkData:
 
     ``client`` is the one signed-in client of the account; ``account``
     knows whether Nextcloud answers and what it said about the account.
+    ``receivers`` has one entry per conversation that receives messages,
+    keyed by subentry ID.
     """
 
     client: NextcloudTalkClient
     account: NextcloudTalkAccount
+    receivers: dict[str, ConversationReceiver] = field(default_factory=dict)
 
     @property
     def user(self) -> User | None:

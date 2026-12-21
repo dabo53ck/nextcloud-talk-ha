@@ -40,6 +40,7 @@ from .api import (
     NextcloudTalkError,
     NextcloudTalkSSLError,
     NextcloudTalkUnavailableError,
+    Room,
     TalkCapabilities,
     User,
 )
@@ -80,7 +81,8 @@ class NextcloudTalkAccount:
     """The signed-in client of one entry, and whether Nextcloud answers.
 
     ``user`` and ``capabilities`` are None until Nextcloud answered once:
-    the setup does not wait for it. Every request that may tell whether
+    the setup does not wait for it. ``rooms`` holds the conversations from
+    the last time their list was read. Every request that may tell whether
     Nextcloud can be reached goes through ``async_request``.
     """
 
@@ -96,6 +98,7 @@ class NextcloudTalkAccount:
         self.client = client
         self.user: User | None = None
         self.capabilities: TalkCapabilities | None = None
+        self.rooms: dict[str, Room] = {}
         self._online = True
         self._failed_checks = 0
         self._last_error: NextcloudTalkError | None = None
@@ -373,23 +376,31 @@ class NextcloudTalkAccount:
     async def async_check_conversations(self) -> None:
         """Show a repair issue for every conversation Talk no longer lists.
 
-        The account's list of conversations tells it safely: asking for a
-        single unknown conversation counts as a brute-force attempt. When
-        the list cannot be read, the issues stay as they are.
+        When the list cannot be read, the issues stay as they are.
         """
-        conversations = list(self._conversations())
-        if not conversations:
-            return
         try:
-            rooms = await self.client.async_get_rooms()
+            await self.async_read_conversations()
         except NextcloudTalkError as err:
             if isinstance(err, NextcloudTalkAuthError):
                 self._entry.async_start_reauth(self._hass)
             _LOGGER.debug(
                 "Could not check the conversations of %s: %s", self._entry.title, err
             )
+
+    async def async_read_conversations(self) -> None:
+        """Read the account's conversations and update the repair issues.
+
+        The account's list of conversations tells safely whether one is
+        gone: asking for a single unknown conversation counts as a
+        brute-force attempt. Raises the error of the client when the list
+        cannot be read.
+        """
+        conversations = list(self._conversations())
+        if not conversations:
             return
-        tokens = {room.token for room in rooms}
+        rooms = await self.client.async_get_rooms()
+        self.rooms = {room.token: room for room in rooms}
+        tokens = set(self.rooms)
         # Issues not created again in the block are deleted at its end.
         with ir.async_refresh_issues(
             self._hass,

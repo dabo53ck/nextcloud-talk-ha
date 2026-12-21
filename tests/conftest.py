@@ -161,14 +161,17 @@ def conversation_subentry(
     subentry_id: str = SUBENTRY_ID,
     *,
     federated: bool | None = None,
+    settings: Mapping[str, Any] | None = None,
 ) -> ConfigSubentryDataWithId:
     """Subentry data of one conversation, as the subentry flow stores it.
 
     ``federated`` None leaves the key out, as in older subentries.
+    ``settings`` adds what to do with messages (``messages`` and so on).
     """
     data: dict[str, Any] = {CONF_TOKEN: token}
     if federated is not None:
         data[CONF_FEDERATED] = federated
+    data.update(settings or {})
     return ConfigSubentryDataWithId(
         data=data,
         subentry_id=subentry_id,

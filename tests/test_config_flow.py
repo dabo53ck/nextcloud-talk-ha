@@ -40,10 +40,16 @@ from custom_components.nextcloud_talk.config_flow import (
 from custom_components.nextcloud_talk.const import (
     CONF_APP_PASSWORD,
     CONF_APP_PASSWORD_CREATED,
+    CONF_ASSISTANT,
     CONF_FEDERATED,
+    CONF_MESSAGES,
+    CONF_PERSON,
     CONF_USER_ID,
     DOMAIN,
     LOGIN_FLOW_DEVICE_NAME,
+    MESSAGES_ASSIST,
+    MESSAGES_EVENTS,
+    MESSAGES_SEND_ONLY,
     SECTION_MANUAL,
     SUBENTRY_TYPE_CONVERSATION,
 )
@@ -56,18 +62,21 @@ from .conftest import (
     CLOUD_USER,
     ENTRY_DATA,
     ENTRY_ID,
+    ENTRY_MINOR_VERSION,
     ENTRY_TITLE,
     GET_APP_PASSWORD,
     LOGIN_FLOW,
     LOGIN_FLOW_POLL,
     LOGIN_NAME,
     STATUS,
+    SUBENTRY_ID,
     TALK_ROOM,
     TOKEN,
     TOKEN_GROUP,
     TOKEN_SAM,
     URL_BASE,
     USER_ID,
+    conversation_subentry,
     load_fixture,
     mock_account,
     ocs,
@@ -1938,6 +1947,27 @@ async def _start_subentry(hass: HomeAssistant, step: str) -> FlowResult:
     )
 
 
+async def _answer_messages(
+    hass: HomeAssistant,
+    result: SubentryFlowResult,
+    mode: str = MESSAGES_SEND_ONLY,
+    *,
+    offered: list[str] | None = None,
+) -> SubentryFlowResult:
+    """Answer the question what to do with messages in the conversation.
+
+    With ``offered``, also check the choices the step shows.
+    """
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "messages"
+    if offered is not None:
+        selector = result["data_schema"].schema[CONF_MESSAGES]
+        assert selector.config["options"] == offered
+    return await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {CONF_MESSAGES: mode}
+    )
+
+
 def _room(token: str, name: str, **changes: Any) -> dict[str, Any]:
     """A group chat the account may write to, as Talk lists it."""
     group = next(
@@ -1985,11 +2015,19 @@ async def test_subentry_choose_conversation(
     result = await hass.config_entries.subentries.async_configure(
         result["flow_id"], {"conversation": TOKEN_GROUP}
     )
+    # Assist is not set up here, so it is not offered.
+    result = await _answer_messages(
+        hass, result, offered=[MESSAGES_SEND_ONLY, MESSAGES_EVENTS]
+    )
     await hass.async_block_till_done()
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == "Home"
-    assert result["data"] == {CONF_TOKEN: TOKEN_GROUP, CONF_FEDERATED: False}
+    assert result["data"] == {
+        CONF_TOKEN: TOKEN_GROUP,
+        CONF_FEDERATED: False,
+        CONF_MESSAGES: MESSAGES_SEND_ONLY,
+    }
     assert result["unique_id"] == TOKEN_GROUP
     assert mock_config_entry.state is ConfigEntryState.LOADED
     assert hass.states.get("notify.home") is not None
@@ -2192,6 +2230,7 @@ async def test_subentry_back_after_offline_start(
     result = await hass.config_entries.subentries.async_configure(
         result["flow_id"], {"conversation": TOKEN_GROUP}
     )
+    result = await _answer_messages(hass, result)
     await hass.async_block_till_done()
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
@@ -2231,11 +2270,16 @@ async def test_subentry_start_chat_with_person(
     result = await hass.config_entries.subentries.async_configure(
         result["flow_id"], {"person": "sam"}
     )
+    result = await _answer_messages(hass, result)
     await hass.async_block_till_done()
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == "Sam"
-    assert result["data"] == {CONF_TOKEN: "newr9876", CONF_FEDERATED: False}
+    assert result["data"] == {
+        CONF_TOKEN: "newr9876",
+        CONF_FEDERATED: False,
+        CONF_MESSAGES: MESSAGES_SEND_ONLY,
+    }
     assert result["unique_id"] == "newr9876"
     post = next(call for call in aioclient_mock.mock_calls if call[0] == "POST")
     assert post[2] == {"roomType": 1, "invite": "sam"}
@@ -2292,6 +2336,7 @@ async def _finish_pick_person(
     result = await hass.config_entries.subentries.async_configure(
         flow_id, {"person": "sam"}
     )
+    result = await _answer_messages(hass, result)
     await hass.async_block_till_done()
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
@@ -2421,6 +2466,316 @@ async def test_subentry_pick_person_auth_failed(
 
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "auth_failed"
+
+
+# -- what Home Assistant does with messages --------------------------------
+
+
+@pytest.fixture
+def receiver_start() -> Generator[MagicMock]:
+    """Receivers do not start, so no test waits for messages."""
+    with patch(
+        "custom_components.nextcloud_talk.receiver.ConversationReceiver.async_start"
+    ) as start:
+        yield start
+
+
+@pytest.fixture
+def assist(hass: HomeAssistant) -> None:
+    """Assist is set up, as far as the flow can tell."""
+    hass.config.components.update({"assist_pipeline", "conversation"})
+
+
+async def _choose(hass: HomeAssistant, token: str) -> SubentryFlowResult:
+    """Choose the conversation ``token`` in the list."""
+    result = await _start_subentry(hass, "conversation")
+    return await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {"conversation": token}
+    )
+
+
+def _fields(result: SubentryFlowResult) -> dict[str, Any]:
+    """The fields of a form, with their suggested values."""
+    return {
+        str(key): (key.description or {}).get("suggested_value")
+        for key in result["data_schema"].schema
+    }
+
+
+async def test_subentry_events(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    mock_config_entry: MockConfigEntry,
+    receiver_start: MagicMock,
+) -> None:
+    """Reporting messages is saved, and the reload starts a receiver."""
+    mock_account(aioclient_mock)
+    await setup_integration(hass, mock_config_entry)
+    assert not receiver_start.called
+
+    result = await _choose(hass, TOKEN_GROUP)
+    assert result["description_placeholders"] == {"conversation": "Home"}
+    result = await _answer_messages(hass, result, MESSAGES_EVENTS)
+    await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"] == {
+        CONF_TOKEN: TOKEN_GROUP,
+        CONF_FEDERATED: False,
+        CONF_MESSAGES: MESSAGES_EVENTS,
+    }
+    assert receiver_start.call_count == 1
+
+
+@pytest.mark.usefixtures("assist", "receiver_start")
+async def test_subentry_assist_one_to_one(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """In a one-to-one chat, Assist can answer as a chosen person."""
+    mock_account(aioclient_mock)
+    await setup_integration(hass, mock_config_entry)
+
+    result = await _choose(hass, TOKEN_SAM)
+    result = await _answer_messages(
+        hass,
+        result,
+        MESSAGES_ASSIST,
+        offered=[MESSAGES_SEND_ONLY, MESSAGES_EVENTS, MESSAGES_ASSIST],
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "assistant"
+    assert result["description_placeholders"] == {"conversation": "Sam"}
+    assert _fields(result) == {CONF_ASSISTANT: None, CONF_PERSON: None}
+
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"],
+        {CONF_ASSISTANT: "01JPIPELINELOCAL0000000000", CONF_PERSON: "person.sam"},
+    )
+    await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"] == {
+        CONF_TOKEN: TOKEN_SAM,
+        CONF_FEDERATED: False,
+        CONF_MESSAGES: MESSAGES_ASSIST,
+        CONF_ASSISTANT: "01JPIPELINELOCAL0000000000",
+        CONF_PERSON: "person.sam",
+    }
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [{}, {CONF_ASSISTANT: "preferred"}],
+    ids=["empty", "preferred"],
+)
+@pytest.mark.usefixtures("assist", "receiver_start")
+async def test_subentry_assist_group(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    mock_config_entry: MockConfigEntry,
+    answer: dict[str, Any],
+) -> None:
+    """A group chat has no person to choose; the preferred assistant is not saved.
+
+    Saved, the preferred assistant would stay fixed when someone chooses
+    another one in the settings of Assist.
+    """
+    mock_account(aioclient_mock)
+    await setup_integration(hass, mock_config_entry)
+
+    result = await _choose(hass, TOKEN_GROUP)
+    result = await _answer_messages(hass, result, MESSAGES_ASSIST)
+    assert _fields(result) == {CONF_ASSISTANT: None}
+
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], answer
+    )
+    await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"] == {
+        CONF_TOKEN: TOKEN_GROUP,
+        CONF_FEDERATED: False,
+        CONF_MESSAGES: MESSAGES_ASSIST,
+    }
+
+
+@pytest.mark.usefixtures("assist")
+async def test_subentry_no_assist_in_public_conversations(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """Anyone with the link can write in a public conversation: no Assist there."""
+    aioclient_mock.get(CLOUD_USER, json=load_fixture("user.json"))
+    aioclient_mock.get(CAPABILITIES, json=load_fixture("capabilities.json"))
+    aioclient_mock.get(TALK_ROOM, json=ocs([_room("publ0001", "Open house", type=3)]))
+    await setup_integration(hass, mock_config_entry)
+
+    result = await _choose(hass, "publ0001")
+
+    await _answer_messages(hass, result, offered=[MESSAGES_SEND_ONLY, MESSAGES_EVENTS])
+
+
+async def _reconfigure_entry(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    settings: dict[str, Any] | None = None,
+    **subentry: Any,
+) -> MockConfigEntry:
+    """Set up the account with one conversation and the given settings."""
+    mock_account(aioclient_mock)
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title=ENTRY_TITLE,
+        data=dict(ENTRY_DATA),
+        entry_id=ENTRY_ID,
+        minor_version=ENTRY_MINOR_VERSION,
+        subentries_data=[conversation_subentry(settings=settings, **subentry)],
+    )
+    await setup_integration(hass, entry)
+    return entry
+
+
+@pytest.mark.usefixtures("assist", "receiver_start")
+async def test_subentry_reconfigure(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """The current choice is preselected; without Assist its settings go."""
+    entry = await _reconfigure_entry(
+        hass,
+        aioclient_mock,
+        {
+            CONF_MESSAGES: MESSAGES_ASSIST,
+            CONF_ASSISTANT: "01JPIPELINELOCAL0000000000",
+            CONF_PERSON: "person.alex",
+        },
+    )
+
+    result = await entry.start_subentry_reconfigure_flow(hass, SUBENTRY_ID)
+
+    assert result["step_id"] == "messages"
+    assert result["description_placeholders"] == {"conversation": "Alex"}
+    key = next(iter(result["data_schema"].schema))
+    assert key.default() == MESSAGES_ASSIST
+    result = await _answer_messages(hass, result, MESSAGES_EVENTS)
+    await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reconfigure_successful"
+    assert entry.subentries[SUBENTRY_ID].data == {
+        CONF_TOKEN: TOKEN,
+        CONF_MESSAGES: MESSAGES_EVENTS,
+    }
+
+
+@pytest.mark.usefixtures("assist", "receiver_start")
+async def test_subentry_reconfigure_assistant(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """Changing the assistant shows the saved one and keeps the rest."""
+    entry = await _reconfigure_entry(
+        hass,
+        aioclient_mock,
+        {
+            CONF_MESSAGES: MESSAGES_ASSIST,
+            CONF_ASSISTANT: "01JPIPELINELOCAL0000000000",
+            CONF_PERSON: "person.alex",
+        },
+    )
+
+    result = await entry.start_subentry_reconfigure_flow(hass, SUBENTRY_ID)
+    result = await _answer_messages(hass, result, MESSAGES_ASSIST)
+    assert _fields(result) == {
+        CONF_ASSISTANT: "01JPIPELINELOCAL0000000000",
+        CONF_PERSON: "person.alex",
+    }
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {CONF_ASSISTANT: "01JPIPELINECLOUD0000000000"}
+    )
+    await hass.async_block_till_done()
+
+    assert result["reason"] == "reconfigure_successful"
+    assert entry.subentries[SUBENTRY_ID].data == {
+        CONF_TOKEN: TOKEN,
+        CONF_MESSAGES: MESSAGES_ASSIST,
+        CONF_ASSISTANT: "01JPIPELINECLOUD0000000000",
+    }
+
+
+@pytest.mark.usefixtures("receiver_start")
+async def test_subentry_reconfigure_keeps_assist(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """Assist stays offered while it is not loaded, so the choice is kept."""
+    entry = await _reconfigure_entry(
+        hass, aioclient_mock, {CONF_MESSAGES: MESSAGES_ASSIST}
+    )
+
+    result = await entry.start_subentry_reconfigure_flow(hass, SUBENTRY_ID)
+
+    await _answer_messages(
+        hass,
+        result,
+        MESSAGES_ASSIST,
+        offered=[MESSAGES_SEND_ONLY, MESSAGES_EVENTS, MESSAGES_ASSIST],
+    )
+
+
+async def test_subentry_reconfigure_federated(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """A conversation on another server only sends: nothing to change."""
+    entry = await _reconfigure_entry(
+        hass, aioclient_mock, token="fedr1111", title="Partner team", federated=True
+    )
+
+    result = await entry.start_subentry_reconfigure_flow(hass, SUBENTRY_ID)
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "federated_send_only"
+
+
+async def test_subentry_reconfigure_conversation_gone(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """A conversation that Talk no longer lists cannot be changed."""
+    entry = await _reconfigure_entry(
+        hass, aioclient_mock, token="gone0000", title="Old"
+    )
+
+    result = await entry.start_subentry_reconfigure_flow(hass, SUBENTRY_ID)
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "conversation_gone"
+
+
+async def test_subentry_reconfigure_entry_not_loaded(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry
+) -> None:
+    """Changing a conversation needs the account to be connected."""
+    mock_config_entry.add_to_hass(hass)
+
+    result = await mock_config_entry.start_subentry_reconfigure_flow(hass, SUBENTRY_ID)
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "entry_not_loaded"
+
+
+async def test_subentry_reconfigure_cannot_connect(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """Nextcloud is not reachable: the flow ends with the reason."""
+    entry = await _reconfigure_entry(hass, aioclient_mock)
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(TALK_ROOM, exc=aiohttp.ClientConnectionError())
+
+    result = await entry.start_subentry_reconfigure_flow(hass, SUBENTRY_ID)
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "cannot_connect"
 
 
 # ---------------------------------------------------------------------------

@@ -1,5 +1,19 @@
 {
   "entity": {
+    "event": {
+      "message": {
+        "default": "mdi:message-text-outline",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "message": "mdi:message-text-outline",
+              "reaction": "mdi:emoticon-outline",
+              "reaction_removed": "mdi:emoticon-remove-outline"
+            }
+          }
+        }
+      }
+    },
     "notify": {
       "conversation": {
         "default": "mdi:chat-outline"
