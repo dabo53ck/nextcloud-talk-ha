@@ -465,27 +465,49 @@ actions:
 ```
 
 Pause camera alerts for an hour when someone reacts to one of them with 🔕.
-Send the alerts with `reaction: "🔕"`, so the emoji is already under each
-alert and one tap is enough. The pause is a timer helper, for example
-*Camera alerts paused* (**Settings → Devices & services → Helpers → Create
-helper → Timer**). Another 🔕 starts the hour again, and after a restart of
-Home Assistant the alerts come back.
+Removing the 🔕 ends the pause early. Give the alerts the title *Camera
+alert*: the automation looks for it, so a 🔕 on another message does
+nothing. Send them with `reaction: "🔕"` as well, then the emoji is already
+under each alert and one tap is enough. The pause is a timer helper, for
+example *Camera alerts paused* (**Settings → Devices & services → Helpers →
+Create helper → Timer**). Another 🔕 starts the hour again, and after a
+restart of Home Assistant the alerts come back.
 
 ```yaml
 triggers:
   - trigger: event
+    id: pause
     event_type: nextcloud_talk_event
     event_data:
       type: reaction
       reaction: "🔕"
       from_home_assistant: true
       entity_id: notify.family
+  - trigger: event
+    id: resume
+    event_type: nextcloud_talk_event
+    event_data:
+      type: reaction_removed
+      reaction: "🔕"
+      from_home_assistant: true
+      entity_id: notify.family
+conditions:
+  - condition: template
+    value_template: "{{ 'Camera alert' in trigger.event.data.message }}"
 actions:
-  - action: timer.start
-    target:
-      entity_id: timer.camera_alerts_paused
-    data:
-      duration: "01:00:00"
+  - if:
+      - condition: trigger
+        id: pause
+    then:
+      - action: timer.start
+        target:
+          entity_id: timer.camera_alerts_paused
+        data:
+          duration: "01:00:00"
+    else:
+      - action: timer.cancel
+        target:
+          entity_id: timer.camera_alerts_paused
 ```
 
 In the automation that sends the camera alerts, add this condition:
