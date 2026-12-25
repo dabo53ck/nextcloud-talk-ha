@@ -183,11 +183,13 @@
           "description": "Assist antwortet in der Unterhaltung auf Nachrichten, die höchstens 2 Minuten alt sind, und zitiert dabei die Frage. Assistenten richtest du unter **Einstellungen → Sprachassistenten** ein.",
           "data": {
             "assistant": "Assistent",
-            "person": "Wer schreibt hier?"
+            "person": "Wer schreibt hier?",
+            "picture_ai": "Bilder ansehen mit"
           },
           "data_description": {
             "assistant": "Leer: der bevorzugte Assistent. Home Assistant nimmt seinen Gesprächsagenten, seine Sprache und seine Einstellung **Befehle bevorzugt lokal verarbeiten**.",
-            "person": "Assist antwortet so, als hätte der Home-Assistant-Benutzer dieser Person gefragt. Leer lassen, wenn die Person keinen Benutzer hat."
+            "person": "Assist antwortet so, als hätte der Home-Assistant-Benutzer dieser Person gefragt. Leer lassen, wenn die Person keinen Benutzer hat.",
+            "picture_ai": "Eine KI unter AI Task, deren Modell Bilder versteht. Bleibt das Feld leer, sieht Assist keine Bilder. Prüf bei Ollama das Modell: Home Assistant bietet hier auch Modelle an, die nichts sehen, und die erfinden dann vielleicht etwas."
           }
         }
       },
@@ -248,6 +250,25 @@
           },
           "timestamp": {
             "name": "Gesendet"
+          },
+          "file_type": {
+            "name": "Datei",
+            "state": {
+              "image": "Bild",
+              "video": "Video",
+              "voice": "Sprachnachricht",
+              "audio": "Audio",
+              "file": "Andere Datei"
+            }
+          },
+          "file_name": {
+            "name": "Dateiname"
+          },
+          "media_content_id": {
+            "name": "Medien-ID des Bildes"
+          },
+          "media_content_type": {
+            "name": "Typ des Bildes"
           }
         }
       }
@@ -274,6 +295,30 @@
   "exceptions": {
     "api_error": {
       "message": "Nextcloud hat einen unerwarteten Fehler gemeldet. Details stehen im Protokoll von Home Assistant."
+    },
+    "assist_busy": {
+      "message": "Ich bin noch mit früheren Fragen beschäftigt. Frag bitte gleich noch einmal."
+    },
+    "assist_expired": {
+      "message": "Deine Frage hat länger als 2 Minuten gewartet, deshalb habe ich nichts gemacht. Frag bitte noch einmal."
+    },
+    "assist_failed": {
+      "message": "Ich kann gerade nicht antworten."
+    },
+    "assist_file": {
+      "message": "Diese Datei kann ich nicht öffnen."
+    },
+    "assist_no_pictures": {
+      "message": "Ich kann hier keine Bilder ansehen."
+    },
+    "assist_picture_failed": {
+      "message": "Ich konnte dieses Bild nicht ansehen."
+    },
+    "assist_timeout": {
+      "message": "Das hat zu lange gedauert. Schau nach, ob etwas passiert ist, bevor du noch einmal fragst."
+    },
+    "assist_voice": {
+      "message": "Sprachnachrichten verstehe ich noch nicht."
     },
     "attachment_empty": {
       "message": "Der Anhang ist leer."
@@ -307,6 +352,9 @@
     },
     "federated_files": {
       "message": "An Unterhaltungen auf einem anderen Nextcloud-Server lassen sich keine Dateien schicken."
+    },
+    "file_gone": {
+      "message": "Nextcloud findet die Datei nicht. Vielleicht wurde sie gelöscht oder wird nicht mehr geteilt."
     },
     "file_not_allowed": {
       "message": "Home Assistant darf keine Dateien aus {folder} lesen. Dateien im Medienordner {media} gehen immer. Um den Ordner freizugeben, trag {folder} in der configuration.yaml unter homeassistant: → allowlist_external_dirs ein und starte Home Assistant neu."
@@ -376,6 +424,18 @@
     },
     "partly_sent": {
       "message": "An {sent} gesendet, aber nicht an {failed}. Details stehen im Protokoll von Home Assistant."
+    },
+    "picture_format": {
+      "message": "Dieses Bildformat können KI-Modelle nicht lesen. JPEG, PNG, GIF und WebP gehen."
+    },
+    "picture_no_address": {
+      "message": "Bilder aus Nextcloud Talk haben keine eigene Adresse. Verwende sie als Anhang in einer Aktion."
+    },
+    "picture_too_large": {
+      "message": "Das Bild ist größer als {max_size}."
+    },
+    "picture_unknown": {
+      "message": "Home Assistant kennt dieses Bild nicht. Laden lassen sich die letzten 100 Bilder, die seit dem Start angekommen sind."
     },
     "precondition_failed": {
       "message": "In dieser Unterhaltung ist die Lobby aktiv, deshalb kann Home Assistant gerade nicht schreiben. Mach das Home-Assistant-Konto zum Moderator oder schalte die Lobby in Talk aus."

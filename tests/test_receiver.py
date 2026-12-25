@@ -25,10 +25,12 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import intent
+from homeassistant.helpers.entity_component import DATA_INSTANCES
 from yarl import URL
 
 from custom_components.nextcloud_talk import receiver
 from custom_components.nextcloud_talk.api import (
+    NextcloudTalkInvalidResponseError,
     NextcloudTalkUnavailableError,
     UnavailableReason,
 )
@@ -72,6 +74,8 @@ EVENT_ENTITY = "event.alex_message"
 NOTIFY_ENTITY = "notify.alex"
 NEWEST = 100  # newest message in the conversation when the receiver starts
 AI_AGENT = "conversation.ai"
+FAILED = "I cannot answer right now."
+REAL_RETRY_DELAYS = receiver.RETRY_DELAYS  # the tests run without pauses
 
 
 class FakeChat:
@@ -354,6 +358,10 @@ async def test_message_fires_event(
         "from_home_assistant": False,
         "reply_to": None,
         "reply_to_message": None,
+        "file_type": None,
+        "file_name": None,
+        "media_content_id": None,
+        "media_content_type": None,
         "reaction": None,
         "user_id": "alex",
         "user_name": "Alex",
@@ -370,6 +378,19 @@ async def test_message_fires_event(
     entity = er.async_get(hass).async_get(EVENT_ENTITY)
     assert entity is not None
     assert entity.device_id == device.id
+
+
+async def test_entities_are_not_polled(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """Nothing to ask: messages come in, and sending is an action."""
+    await start(hass, aioclient_mock, entry_with({CONF_MESSAGES: MESSAGES_EVENTS}))
+
+    components = hass.data[DATA_INSTANCES]
+    for entity_id in (EVENT_ENTITY, NOTIFY_ENTITY):
+        entity = components[entity_id.partition(".")[0]].get_entity(entity_id)
+        assert entity is not None
+        assert not entity.should_poll
 
 
 async def test_event_entity_goes_with_receiving(
@@ -997,7 +1018,10 @@ async def test_assist_gets_quote(
 
     local, ai, follow_up = assist.call_args_list
     assert local.args[1] == "Who is it?"
-    assert ai.args[1] == f'[Reply to: "{quoted["message"]}"]\nWho is it?'
+    assert (
+        ai.args[1]
+        == f'[Reply to this message from Home Assistant: "{quoted["message"]}"]\nWho is it?'
+    )
     assert follow_up.args[1] == "Still there?"
     for call in assist.call_args_list:
         assert call.kwargs.get("extra_system_prompt") is None
@@ -1067,16 +1091,19 @@ async def test_assist_chosen_assistant_gone(
 
 
 @pytest.mark.parametrize(
-    ("failure", "logged"),
+    ("failure", "logged", "posted"),
     [
-        pytest.param(HomeAssistantError("agent broke"), "could not answer", id="error"),
+        pytest.param(
+            HomeAssistantError("agent broke"), "could not answer", [FAILED], id="error"
+        ),
         # The agent of the assistant is not loaded, for example after an error.
         pytest.param(
             ValueError("Agent conversation.ai not found"),
             "could not answer",
+            [FAILED],
             id="agent_missing",
         ),
-        pytest.param(answer_of(""), None, id="empty"),
+        pytest.param(answer_of(""), None, [], id="empty"),
     ],
 )
 async def test_assist_without_answer(
@@ -1086,8 +1113,9 @@ async def test_assist_without_answer(
     caplog: pytest.LogCaptureFixture,
     failure: Any,
     logged: str | None,
+    posted: list[str],
 ) -> None:
-    """Nothing is posted when Assist fails or says nothing."""
+    """When Assist fails, a sentence says so; if it says nothing, nothing."""
     if isinstance(failure, Exception):
         assist.side_effect = failure
     else:
@@ -1099,7 +1127,7 @@ async def test_assist_without_answer(
     await answers_done(entry)
 
     assist.assert_awaited_once()
-    assert chat.sent == []
+    assert [sent["message"] for sent in chat.sent] == posted
     if logged is not None:
         assert logged in caplog.text
     assert "Traceback" not in caplog.text
@@ -1125,7 +1153,9 @@ async def test_assist_too_slow(
         await answers_done(entry)
 
     assert "longer than" in caplog.text
-    assert chat.sent == []
+    # No "try again": the agent may have done what it was asked for.
+    assert len(chat.sent) == 1
+    assert chat.sent[0]["message"].startswith("That took too long.")
 
 
 async def test_assist_not_set_up(
@@ -1144,6 +1174,7 @@ async def test_assist_not_set_up(
 
     converse.assert_not_awaited()
     assert "Assist is not set up" in caplog.text
+    assert [sent["message"] for sent in chat.sent] == [FAILED]
     assert len(events) == 1
 
 
@@ -1216,7 +1247,7 @@ async def test_assist_busy(
     assist: AsyncMock,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Too many questions at once: the ones over the limit get no answer."""
+    """Too many questions at once: the ones over the limit are turned down."""
     release = asyncio.Event()
 
     async def _wait(*args: Any, **kwargs: Any) -> conversation.ConversationResult:
@@ -1232,4 +1263,349 @@ async def test_assist_busy(
         await answers_done(entry)
 
     assert "still busy" in caplog.text
-    assert [sent["replyTo"] for sent in chat.sent] == [101]
+    assert [(sent["replyTo"], sent["message"]) for sent in chat.sent] == [
+        (102, "I am still busy with earlier questions. Please ask again in a moment."),
+        (101, "Done."),
+    ]
+
+
+async def test_assist_agent_failed(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    assist: AsyncMock,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The technical text of an AI that is down goes to the log, not the chat."""
+    response = intent.IntentResponse(language="en")
+    response.async_set_error(
+        intent.IntentResponseErrorCode.UNKNOWN, "Problem talking to the server"
+    )
+    assist.return_value = conversation.ConversationResult(response=response)
+    entry = entry_with({CONF_MESSAGES: MESSAGES_ASSIST})
+    chat = await start(hass, aioclient_mock, entry)
+
+    await chat.answer(message(101, "Hi"))
+    await answers_done(entry)
+
+    assert [sent["message"] for sent in chat.sent] == [FAILED]
+    assert "Problem talking to the server" in caplog.text
+
+
+async def test_assist_unexpected_error(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    assist: AsyncMock,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """An error nobody expected is logged, and the person still hears of it."""
+    assist.side_effect = KeyError("x")
+    entry = entry_with({CONF_MESSAGES: MESSAGES_ASSIST})
+    chat = await start(hass, aioclient_mock, entry)
+
+    await chat.answer(message(101, "Hi"))
+    await answers_done(entry)
+
+    assert [sent["message"] for sent in chat.sent] == [FAILED]
+    assert "Traceback" in caplog.text
+
+
+async def test_assist_speaks_language_of_assistant(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    assist: AsyncMock,
+    pipeline: SimpleNamespace,
+) -> None:
+    """The sentences come in the language of the assistant."""
+    pipeline.language = "de"
+    assist.side_effect = HomeAssistantError("agent broke")
+    entry = entry_with({CONF_MESSAGES: MESSAGES_ASSIST})
+    chat = await start(hass, aioclient_mock, entry)
+
+    await chat.answer(message(101, "Hallo"))
+    await answers_done(entry)
+
+    assert [sent["message"] for sent in chat.sent] == [
+        "Ich kann gerade nicht antworten."
+    ]
+
+
+@pytest.mark.parametrize("deleted", [False, True], ids=["old", "deleted"])
+async def test_waiting_question_expires(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    assist: AsyncMock,
+    deleted: bool,
+) -> None:
+    """A question that waited too long, or was deleted, is not carried out."""
+    release = asyncio.Event()
+
+    async def _wait(*args: Any, **kwargs: Any) -> conversation.ConversationResult:
+        await release.wait()
+        return answer_of("Done.")
+
+    assist.side_effect = _wait
+    entry = entry_with({CONF_MESSAGES: MESSAGES_ASSIST})
+    chat = await start(hass, aioclient_mock, entry)
+    age = 0 if deleted else receiver.ASSIST_MAX_AGE - 1
+    await chat.answer(
+        message(101, "Slow one"), message(102, "Open the garage", age=age)
+    )
+    if deleted:
+        await chat.answer(
+            message(
+                103,
+                "You deleted a message",
+                message_type="system",
+                system="message_deleted",
+                parent=message(102, "Message deleted", message_type="comment_deleted"),
+            )
+        )
+        release.set()
+        await answers_done(entry)
+        assert [sent["replyTo"] for sent in chat.sent] == [101]
+    else:
+        now = time.time()
+        with patch.object(receiver.time, "time", lambda: now + 60):
+            release.set()
+            await answers_done(entry)
+        assert [sent["replyTo"] for sent in chat.sent] == [101, 102]
+        assert chat.sent[1]["message"].startswith("Your question waited for more")
+
+    assist.assert_awaited_once()
+
+
+async def test_assist_stops_when_guests_come(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, assist: AsyncMock
+) -> None:
+    """A group opened for guests gets no more answers, from the next message on."""
+    rooms = load_fixture("rooms.json")
+
+    async def _rooms(method: str, url: URL, data: Any) -> AiohttpClientMockResponse:
+        return AiohttpClientMockResponse(method=method, url=url, json=rooms)
+
+    aioclient_mock.get(TALK_ROOM, side_effect=_rooms)
+    entry = entry_with(
+        {CONF_MESSAGES: MESSAGES_ASSIST}, token=TOKEN_GROUP, title="Home"
+    )
+    chat = await start(hass, aioclient_mock, entry, TOKEN_GROUP)
+    mention = {
+        "mention-user1": {"type": "user", "id": USER_ID, "name": "Home Assistant"}
+    }
+    question = message(
+        102, "{mention-user1} open the door", token=TOKEN_GROUP, parameters=mention
+    )
+    for room in rooms["ocs"]["data"]:
+        if room["token"] == TOKEN_GROUP:
+            room["type"] = 3
+
+    await chat.answer(
+        message(
+            101,
+            "Alex allowed guests",
+            token=TOKEN_GROUP,
+            message_type="system",
+            system="guests_allowed",
+        ),
+        question,
+    )
+    await answers_done(entry)
+
+    assist.assert_not_awaited()
+    assert chat.sent == []
+
+
+async def test_assist_silent_when_guests_unknown(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, assist: AsyncMock
+) -> None:
+    """If the conversation cannot be read after such a change, Assist waits."""
+    entry = entry_with(
+        {CONF_MESSAGES: MESSAGES_ASSIST}, token=TOKEN_GROUP, title="Home"
+    )
+    events = async_capture_events(hass, EVENT_NEXTCLOUD_TALK)
+    chat = await start(hass, aioclient_mock, entry, TOKEN_GROUP)
+    account = entry.runtime_data.account
+    mention = {
+        "mention-user1": {"type": "user", "id": USER_ID, "name": "Home Assistant"}
+    }
+
+    read = account.async_read_conversations
+    with patch.object(
+        account,
+        "async_read_conversations",
+        _first_fails(read),
+    ):
+        await chat.answer(
+            message(
+                101,
+                "Alex allowed guests",
+                token=TOKEN_GROUP,
+                message_type="system",
+                system="guests_allowed",
+            ),
+            message(102, "{mention-user1} hi", token=TOKEN_GROUP, parameters=mention),
+        )
+    await answers_done(entry)
+
+    assist.assert_not_awaited()
+    assert [event.data["message_id"] for event in events] == [102]
+
+
+def _first_fails(then: Any) -> Any:
+    """Fail once, then do the real thing."""
+    failed = False
+
+    async def _call() -> None:
+        nonlocal failed
+        if not failed:
+            failed = True
+            raise NextcloudTalkInvalidResponseError("broken")
+        await then()
+
+    return _call
+
+
+async def test_not_found_from_a_proxy_keeps_position(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """A 404 while Talk still lists the conversation loses no message."""
+    entry = entry_with({CONF_MESSAGES: MESSAGES_EVENTS})
+    events = async_capture_events(hass, EVENT_NEXTCLOUD_TALK)
+    chat = await start(hass, aioclient_mock, entry)
+    await chat.answer(message(101))
+
+    await chat.answer(status=404)
+    await chat.answer(message(102))
+
+    assert chat.last_known_ids == [str(NEWEST), "101", "101", "102"]
+    assert [event.data["message_id"] for event in events] == [101, 102]
+
+
+async def test_removed_conversation_starts_fresh(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """Back in a conversation after being removed, no backlog comes."""
+    rooms = load_fixture("rooms.json")
+    listed = rooms["ocs"]["data"]
+    without = [room for room in listed if room["token"] != TOKEN]
+    gone = False
+
+    async def _rooms(method: str, url: URL, data: Any) -> AiohttpClientMockResponse:
+        nonlocal gone
+        answer = ocs(without if gone else listed)
+        gone = False
+        return AiohttpClientMockResponse(method=method, url=url, json=answer)
+
+    aioclient_mock.get(TALK_ROOM, side_effect=_rooms)
+    entry = entry_with({CONF_MESSAGES: MESSAGES_EVENTS})
+    with patch.object(receiver, "GONE_DELAY", 0):
+        chat = await start(hass, aioclient_mock, entry)
+        await chat.answer(message(150))
+        gone = True
+        await chat.answer(status=404)
+
+    assert chat.last_known_ids == [str(NEWEST), "150", str(NEWEST)]
+
+
+async def test_first_wait_fails(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """What comes while the very first wait fails is not skipped."""
+    entry = entry_with({CONF_MESSAGES: MESSAGES_EVENTS})
+    chat = await start(hass, aioclient_mock, entry)
+
+    with patch.object(
+        entry.runtime_data.client, "async_get_newest_message_id", AsyncMock()
+    ) as newest:
+        await chat.answer(status=502)
+
+    newest.assert_not_awaited()
+    assert chat.last_known_ids == [str(NEWEST), str(NEWEST)]
+
+
+def test_pauses_stay_short() -> None:
+    """After an outage, Assist still answers what came near its end."""
+    assert max(REAL_RETRY_DELAYS) * 2 <= receiver.ASSIST_MAX_AGE
+
+
+def _group_rooms(aioclient_mock: AiohttpClientMocker) -> Any:
+    """Serve the room list; the returned function opens the group for guests."""
+    rooms = load_fixture("rooms.json")
+
+    async def _rooms(method: str, url: URL, data: Any) -> AiohttpClientMockResponse:
+        return AiohttpClientMockResponse(method=method, url=url, json=rooms)
+
+    def _open() -> None:
+        for room in rooms["ocs"]["data"]:
+            if room["token"] == TOKEN_GROUP:
+                room["type"] = 3
+
+    aioclient_mock.get(TALK_ROOM, side_effect=_rooms)
+    return _open
+
+
+def _to_assist(message_id: int, text: str, **kwargs: Any) -> dict[str, Any]:
+    """A message in the group that mentions the account."""
+    return message(
+        message_id,
+        f"{{mention-user1}} {text}".strip(),
+        token=TOKEN_GROUP,
+        parameters={
+            "mention-user1": {"type": "user", "id": USER_ID, "name": "Home Assistant"}
+        },
+        **kwargs,
+    )
+
+
+async def test_guests_let_in_behind_the_lobby(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, assist: AsyncMock
+) -> None:
+    """Behind a lobby the change is not seen, so the kind is read again."""
+    open_for_guests = _group_rooms(aioclient_mock)
+    entry = entry_with(
+        {CONF_MESSAGES: MESSAGES_ASSIST}, token=TOKEN_GROUP, title="Home"
+    )
+    chat = await start(hass, aioclient_mock, entry, TOKEN_GROUP)
+
+    open_for_guests()
+    with patch.object(receiver, "LOBBY_DELAY", 0):
+        await chat.answer(status=412)
+    await chat.answer(_to_assist(140, "who is home?"))
+    await answers_done(entry)
+
+    assist.assert_not_awaited()
+    assert chat.sent == []
+
+
+async def test_guests_come_while_questions_wait(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, assist: AsyncMock
+) -> None:
+    """Neither the running nor the waiting question is answered to guests."""
+    release = asyncio.Event()
+
+    async def _wait(*args: Any, **kwargs: Any) -> conversation.ConversationResult:
+        await release.wait()
+        return answer_of("The code is 1234.")
+
+    assist.side_effect = _wait
+    open_for_guests = _group_rooms(aioclient_mock)
+    entry = entry_with(
+        {CONF_MESSAGES: MESSAGES_ASSIST}, token=TOKEN_GROUP, title="Home"
+    )
+    chat = await start(hass, aioclient_mock, entry, TOKEN_GROUP)
+    await chat.answer(_to_assist(101, "one"), _to_assist(102, "two"))
+
+    open_for_guests()
+    await chat.answer(
+        message(
+            103,
+            "Alex allowed guests",
+            token=TOKEN_GROUP,
+            message_type="system",
+            system="guests_allowed",
+        )
+    )
+    release.set()
+    await answers_done(entry)
+
+    assist.assert_awaited_once()
+    assert chat.sent == []

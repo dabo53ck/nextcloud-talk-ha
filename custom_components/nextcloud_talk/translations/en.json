@@ -183,11 +183,13 @@
           "description": "Assist replies in the conversation to messages that are at most 2 minutes old, quoting the question. You set up assistants under **Settings → Voice assistants**.",
           "data": {
             "assistant": "Assistant",
-            "person": "Who writes here?"
+            "person": "Who writes here?",
+            "picture_ai": "Look at pictures with"
           },
           "data_description": {
             "assistant": "Empty: the preferred assistant. Home Assistant uses its conversation agent, its language and its setting **Prefer handling commands locally**.",
-            "person": "Assist answers as if this person's Home Assistant user asked. Leave it empty if the person has no user."
+            "person": "Assist answers as if this person's Home Assistant user asked. Leave it empty if the person has no user.",
+            "picture_ai": "An AI Task entity whose model understands pictures. Leave it empty and Assist sees no pictures. With Ollama, check the model: Home Assistant also offers models here that cannot see, and they may invent something."
           }
         }
       },
@@ -248,6 +250,25 @@
           },
           "timestamp": {
             "name": "Sent"
+          },
+          "file_type": {
+            "name": "File",
+            "state": {
+              "image": "Picture",
+              "video": "Video",
+              "voice": "Voice message",
+              "audio": "Audio",
+              "file": "Other file"
+            }
+          },
+          "file_name": {
+            "name": "File name"
+          },
+          "media_content_id": {
+            "name": "Media ID of the picture"
+          },
+          "media_content_type": {
+            "name": "Type of the picture"
           }
         }
       }
@@ -274,6 +295,30 @@
   "exceptions": {
     "api_error": {
       "message": "Nextcloud reported an unexpected error. Details are in the Home Assistant logs."
+    },
+    "assist_busy": {
+      "message": "I am still busy with earlier questions. Please ask again in a moment."
+    },
+    "assist_expired": {
+      "message": "Your question waited for more than 2 minutes, so I did not act on it. Please ask again."
+    },
+    "assist_failed": {
+      "message": "I cannot answer right now."
+    },
+    "assist_file": {
+      "message": "I cannot open this file."
+    },
+    "assist_no_pictures": {
+      "message": "I cannot look at pictures here."
+    },
+    "assist_picture_failed": {
+      "message": "I could not look at this picture."
+    },
+    "assist_timeout": {
+      "message": "That took too long. Check whether anything happened before you ask again."
+    },
+    "assist_voice": {
+      "message": "I do not understand voice messages yet."
     },
     "attachment_empty": {
       "message": "The attachment is empty."
@@ -307,6 +352,9 @@
     },
     "federated_files": {
       "message": "Files cannot be sent to a conversation on another Nextcloud server."
+    },
+    "file_gone": {
+      "message": "Nextcloud cannot find the file. It may have been deleted, or it is no longer shared."
     },
     "file_not_allowed": {
       "message": "Home Assistant may not read files from {folder}. Files in the media folder {media} always work. To allow the folder, add {folder} to configuration.yaml under homeassistant: → allowlist_external_dirs, then restart Home Assistant."
@@ -376,6 +424,18 @@
     },
     "partly_sent": {
       "message": "Sent to {sent}, but not to {failed}. Details are in the Home Assistant logs."
+    },
+    "picture_format": {
+      "message": "AI models cannot read the format of this picture. JPEG, PNG, GIF and WebP work."
+    },
+    "picture_no_address": {
+      "message": "Pictures from Nextcloud Talk have no address of their own. Use them as an attachment of an action."
+    },
+    "picture_too_large": {
+      "message": "The picture is larger than {max_size}."
+    },
+    "picture_unknown": {
+      "message": "Home Assistant does not know this picture. It can load the last 100 pictures it received since it started."
     },
     "precondition_failed": {
       "message": "The lobby of this conversation is active, so Home Assistant cannot write there right now. Make the Home Assistant account a moderator, or turn off the lobby in Talk."

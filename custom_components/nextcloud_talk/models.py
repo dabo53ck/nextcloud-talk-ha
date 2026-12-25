@@ -10,12 +10,13 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 import aiohttp
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import ConfigEntry, ConfigSubentry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.aiohttp_client import async_create_clientsession
 
 from .account import NextcloudTalkAccount
 from .api import NextcloudTalkClient, TalkCapabilities, User
+from .const import CONF_MESSAGES, MESSAGES_SEND_ONLY
 
 if TYPE_CHECKING:
     from .receiver import ConversationReceiver
@@ -47,6 +48,13 @@ class NextcloudTalkData:
 
 
 type NextcloudTalkConfigEntry = ConfigEntry[NextcloudTalkData]
+
+
+def receives_messages(subentry: ConfigSubentry) -> bool:
+    """Whether Home Assistant listens to this conversation."""
+    return bool(
+        subentry.data.get(CONF_MESSAGES, MESSAGES_SEND_ONLY) != MESSAGES_SEND_ONLY
+    )
 
 
 @callback

@@ -33,8 +33,14 @@ from homeassistant.config_entries import (
     SubentryFlowContext,
     SubentryFlowResult,
 )
-from homeassistant.const import CONF_TOKEN, CONF_URL, CONF_USERNAME, CONF_VERIFY_SSL
-from homeassistant.core import callback
+from homeassistant.const import (
+    ATTR_SUPPORTED_FEATURES,
+    CONF_TOKEN,
+    CONF_URL,
+    CONF_USERNAME,
+    CONF_VERIFY_SSL,
+)
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.data_entry_flow import FlowResultType, UnknownFlow, section
 from homeassistant.helpers.selector import (
     AssistPipelineSelector,
@@ -88,6 +94,7 @@ from .const import (
     CONF_FEDERATED,
     CONF_MESSAGES,
     CONF_PERSON,
+    CONF_PICTURE_AI,
     CONF_USER_ID,
     DOMAIN,
     LOGIN_FLOW_TIMEOUT,
@@ -108,6 +115,9 @@ CONF_SEARCH = "search"
 
 # What the assistant picker sends for "Preferred" in some frontend versions.
 _PREFERRED_PIPELINE = frozenset({"", "preferred"})
+
+# AI Task entities that take attachments, for the list of the picture AI.
+_SUPPORTS_ATTACHMENTS = "ai_task.AITaskEntityFeature.SUPPORT_ATTACHMENTS"
 
 # Labels for the kind of conversation in the list, translated under
 # selector.conversation_kind (Talk's room types plus "on another server").
@@ -1064,6 +1074,7 @@ class ConversationFlowHandler(ConfigSubentryFlow):
                 return await self.async_step_assistant()
             self._data.pop(CONF_ASSISTANT, None)
             self._data.pop(CONF_PERSON, None)
+            self._data.pop(CONF_PICTURE_AI, None)
             return self._async_finish()
         current = self._data.get(CONF_MESSAGES, MESSAGES_SEND_ONLY)
         modes = [MESSAGES_SEND_ONLY, MESSAGES_EVENTS]
@@ -1105,6 +1116,10 @@ class ConversationFlowHandler(ConfigSubentryFlow):
                 self._data[CONF_PERSON] = person
             else:
                 self._data.pop(CONF_PERSON, None)
+            if picture_ai := user_input.get(CONF_PICTURE_AI):
+                self._data[CONF_PICTURE_AI] = picture_ai
+            else:
+                self._data.pop(CONF_PICTURE_AI, None)
             return self._async_finish()
         fields: dict[Any, Any] = {
             vol.Optional(CONF_ASSISTANT): AssistPipelineSelector(
@@ -1114,6 +1129,19 @@ class ConversationFlowHandler(ConfigSubentryFlow):
         if one_to_one:
             fields[vol.Optional(CONF_PERSON)] = EntitySelector(
                 EntitySelectorConfig(domain="person")
+            )
+        # Only where it can be of use: without an AI, one question less. An
+        # AI chosen before stays visible, or saving would drop it unseen.
+        usable, useless = _picture_ais(self.hass)
+        if CONF_PICTURE_AI in self._data or usable:
+            fields[vol.Optional(CONF_PICTURE_AI)] = EntitySelector(
+                EntitySelectorConfig(
+                    filter={
+                        "domain": "ai_task",
+                        "supported_features": [_SUPPORTS_ATTACHMENTS],
+                    },
+                    exclude_entities=useless,
+                )
             )
         return self.async_show_form(
             step_id="assistant",
@@ -1161,6 +1189,28 @@ def _subentry_data(room: Room) -> dict[str, Any]:
     only be refused after the upload.
     """
     return {CONF_TOKEN: room.token, CONF_FEDERATED: room.is_federated}
+
+
+def _picture_ais(hass: HomeAssistant) -> tuple[list[str], list[str]]:
+    """AI Task entities that can look at pictures, and those that cannot.
+
+    Some take attachments but only rate them. The filter of the selector
+    cannot ask for two features at once, so those are left out by name.
+    Whether a model understands pictures, Home Assistant does not know.
+    """
+    usable: list[str] = []
+    useless: list[str] = []
+    if "ai_task" not in hass.config.components:
+        return usable, useless
+    # Not at the top: AI Task may be missing where messages are only sent.
+    from homeassistant.components.ai_task import AITaskEntityFeature
+
+    needed = AITaskEntityFeature.GENERATE_DATA | AITaskEntityFeature.SUPPORT_ATTACHMENTS
+    for state in hass.states.async_all("ai_task"):
+        features = state.attributes.get(ATTR_SUPPORTED_FEATURES, 0)
+        fits = features & needed == needed
+        (usable if fits else useless).append(state.entity_id)
+    return usable, useless
 
 
 def _assist_possible(room: Room) -> bool:

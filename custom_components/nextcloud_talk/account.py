@@ -373,10 +373,11 @@ class NextcloudTalkAccount:
                 for subentry in self._conversations()
             )
 
-    async def async_check_conversations(self) -> None:
+    async def async_check_conversations(self) -> bool:
         """Show a repair issue for every conversation Talk no longer lists.
 
-        When the list cannot be read, the issues stay as they are.
+        When the list cannot be read, the issues stay as they are. Returns
+        whether it could be read.
         """
         try:
             await self.async_read_conversations()
@@ -386,6 +387,8 @@ class NextcloudTalkAccount:
             _LOGGER.debug(
                 "Could not check the conversations of %s: %s", self._entry.title, err
             )
+            return False
+        return True
 
     async def async_read_conversations(self) -> None:
         """Read the account's conversations and update the repair issues.
