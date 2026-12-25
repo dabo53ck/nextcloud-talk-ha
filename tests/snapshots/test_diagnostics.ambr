@@ -23,6 +23,7 @@
           'participant_type': 1,
           'permissions': 510,
           'person_chosen': True,
+          'picture_ai_chosen': False,
           'read_only': False,
           'receiving': dict({
             'last_error': None,
@@ -35,6 +36,7 @@
           'found': False,
           'messages': 'events',
           'person_chosen': False,
+          'picture_ai_chosen': False,
           'receiving': dict({
             'last_error': 'not_found',
             'running': True,
@@ -52,6 +54,7 @@
           'participant_type': 1,
           'permissions': 510,
           'person_chosen': False,
+          'picture_ai_chosen': False,
           'read_only': False,
           'type': 'group',
         }),
@@ -137,6 +140,7 @@
           'assistant_chosen': True,
           'messages': 'assist',
           'person_chosen': True,
+          'picture_ai_chosen': False,
           'receiving': dict({
             'last_error': None,
             'running': False,
@@ -146,6 +150,7 @@
           'assistant_chosen': False,
           'messages': 'events',
           'person_chosen': False,
+          'picture_ai_chosen': False,
           'receiving': dict({
             'last_error': None,
             'running': False,
@@ -155,6 +160,7 @@
           'assistant_chosen': False,
           'messages': 'send_only',
           'person_chosen': False,
+          'picture_ai_chosen': False,
         }),
       ]),
     }),
@@ -193,6 +199,7 @@
           'assistant_chosen': True,
           'messages': 'assist',
           'person_chosen': True,
+          'picture_ai_chosen': False,
           'receiving': dict({
             'last_error': None,
             'running': False,
@@ -202,6 +209,7 @@
           'assistant_chosen': False,
           'messages': 'events',
           'person_chosen': False,
+          'picture_ai_chosen': False,
           'receiving': dict({
             'last_error': None,
             'running': False,
@@ -211,6 +219,7 @@
           'assistant_chosen': False,
           'messages': 'send_only',
           'person_chosen': False,
+          'picture_ai_chosen': False,
         }),
       ]),
     }),

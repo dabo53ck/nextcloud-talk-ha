@@ -41,7 +41,7 @@ import secrets
 import socket
 import time
 from collections.abc import Collection, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from enum import IntEnum, IntFlag, StrEnum
 from pathlib import PurePosixPath
@@ -55,6 +55,7 @@ from .const import (
     CAPTION_RESERVE,
     DEFAULT_ATTACHMENT_FOLDER,
     DEFAULT_MAX_LENGTH,
+    DOWNLOAD_TIMEOUT,
     LOGIN_FLOW_DEVICE_NAME,
     POLL_GRACE,
     POLL_TIMEOUT,
@@ -354,6 +355,15 @@ class NextcloudTalkReactionNotFoundError(NextcloudTalkNotFoundError):
     """
 
     _translation_key = "reaction_not_found"
+
+
+class NextcloudTalkFileGoneError(NextcloudTalkNotFoundError):
+    """A file from a message is no longer there (404 on the download).
+
+    Its owner deleted it or stopped sharing it, or the message is gone.
+    """
+
+    _translation_key = "file_gone"
 
 
 class NextcloudTalkNotAllowedError(NextcloudTalkError):
@@ -848,6 +858,32 @@ class UserMatch:
         )
 
 
+class FileKind(StrEnum):
+    """Kinds of files in a message, as the event names them."""
+
+    IMAGE = "image"
+    VIDEO = "video"
+    VOICE = "voice"
+    AUDIO = "audio"
+    FILE = "file"
+
+
+@dataclass(frozen=True, slots=True)
+class TalkFile:
+    """A file someone shared in a message.
+
+    ``path`` is where the file is for this account, relative to its files;
+    None if this Nextcloud does not hold it. ``mime_type`` comes from the
+    ending of the file name, so the content can be something else.
+    """
+
+    kind: FileKind
+    name: str
+    path: str | None
+    mime_type: str
+    size: int | None
+
+
 @dataclass(frozen=True, slots=True)
 class ChatMessage:
     """One chat message (also file and system messages).
@@ -857,6 +893,8 @@ class ChatMessage:
     ``reference_id`` is None when the sender gave none. ``parent`` is the
     message this one quotes, or for a reaction the message reacted to; its
     own parent is not kept. ``reactions`` counts the reactions per emoji.
+    ``file_lost`` marks a message whose file is missing, once Talk's
+    sentence about that was taken out (``without_file_notice``).
     """
 
     id: int
@@ -872,6 +910,7 @@ class ChatMessage:
     parameters: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
     parent: ChatMessage | None = None
     reactions: Mapping[str, int] = field(default_factory=dict)
+    file_lost: bool = False
 
     @classmethod
     def from_api(cls, data: Any, *, with_parent: bool = True) -> ChatMessage | None:
@@ -898,6 +937,59 @@ class ChatMessage:
             else None,
             reactions=_reaction_counts(data.get("reactions")),
         )
+
+    @property
+    def file(self) -> TalkFile | None:
+        """The file of the message; None if it has none (left)."""
+        data = self.parameters.get("file")
+        if data is None or data.get("type") != "file":
+            return None
+        mime_type = (_as_str(data.get("mimetype")) or "").lower()
+        main_type = mime_type.partition("/")[0]
+        if self.message_type == "voice-message":
+            kind = FileKind.VOICE
+        elif main_type in ("image", "video", "audio"):
+            kind = FileKind(main_type)
+        else:
+            kind = FileKind.FILE
+        path = _as_str(data.get("path"))
+        return TalkFile(
+            kind=kind,
+            name=_as_str(data.get("name")) or "",
+            # A leading slash or no path at all: on another server.
+            path=None if not path or path.startswith("/") else path,
+            mime_type=mime_type,
+            size=_as_int(data.get("size")),
+        )
+
+    @property
+    def file_missing(self) -> bool:
+        """Whether the message had a file that Talk cannot find.
+
+        Talk then writes a sentence of its own in front of the text, such as
+        "Alex shared a file which is no longer available". It names the
+        sender in ``actor``, as only messages with a file do. This also
+        happens for a moment when a message is read before the account has
+        got access to a file just shared.
+        """
+        return self.file_lost or (
+            self.message_type in ("comment", "voice-message")
+            and "actor" in self.parameters
+            and "file" not in self.parameters
+            and "object" not in self.parameters
+        )
+
+    def without_file_notice(self) -> ChatMessage:
+        """The message without Talk's sentence about a missing file."""
+        if self.file_lost or not self.file_missing:
+            return self
+        _, _, caption = self.message.partition("\n\n")
+        return replace(self, message=caption.strip(), file_lost=True)
+
+    @property
+    def only_placeholder(self) -> bool:
+        """Whether there is no text beside the file or object shared."""
+        return self.message.strip() in ("", "{file}", "{object}")
 
     def text(self, *, leave_out_user: str | None = None) -> str:
         """The text with its placeholders filled in, as Talk shows it.
@@ -1155,6 +1247,7 @@ class _Answer:
     headers: Mapping[str, str]
     body: Any
     url: URL
+    raw: bytes = b""
 
     @property
     def is_ocs(self) -> bool:
@@ -1221,11 +1314,14 @@ async def _async_send(
     content: bytes | None = None,
     request_timeout: float = REQUEST_TIMEOUT,
     max_size: int | None = None,
+    parse: bool = True,
 ) -> _Answer:
     """Send one request; network problems and oversized answers raise here.
 
     Never follows redirects: aiohttp would send the credentials along to
     wherever they lead. ``max_size`` defaults to ``_MAX_ANSWER_SIZE``.
+    ``parse`` False leaves the body as it is: files come from other people
+    and can be large, and parsing would hold up Home Assistant.
     Logs method, ``label``, status and duration at debug level; never the
     address, the token or the credentials.
     """
@@ -1284,12 +1380,12 @@ async def _async_send(
         time.monotonic() - start,
     )
     body: Any = None
-    if raw:
+    if raw and parse:
         try:
             body = json.loads(raw)
         except ValueError:
             body = None  # HTML from a proxy, or an empty WebDAV answer
-    return _Answer(answer_status, answer_headers, body, answer_url)
+    return _Answer(answer_status, answer_headers, body, answer_url, raw)
 
 
 def _error_for(answer: _Answer, label: str) -> NextcloudTalkError:
@@ -1589,6 +1685,8 @@ class NextcloudTalkClient:
         content: bytes | None = None,
         extra_headers: Mapping[str, str] | None = None,
         request_timeout: float = REQUEST_TIMEOUT,
+        max_size: int | None = None,
+        parse: bool = True,
     ) -> _Answer:
         """Send one signed-in request; ``path`` must be percent-encoded.
 
@@ -1612,6 +1710,8 @@ class NextcloudTalkClient:
             json_body=json_body,
             content=content,
             request_timeout=request_timeout,
+            max_size=max_size,
+            parse=parse,
         )
         if answer.status == 401:
             # Stop here for good: more failed logins would get the whole
@@ -2106,6 +2206,29 @@ class NextcloudTalkClient:
                 "A file with this name exists already", status=412
             )
         self._check(answer, label, ok=(201, 204))
+
+    async def async_download_file(self, file: TalkFile, max_size: int) -> bytes:
+        """Return the content of a file someone shared in a conversation.
+
+        Raises ``NextcloudTalkFileGoneError`` if the account cannot find the
+        file (any more), and gives up on a file larger than ``max_size``.
+        """
+        label = "download file"
+        if file.path is None:
+            raise NextcloudTalkFileGoneError(f"{label}: not on this server")
+        user_id = await self._require_user_id()
+        answer = await self._request(
+            "GET",
+            f"{_DAV_FILES}/{quote(user_id, safe='')}/{_quote_path(file.path)}",
+            label=label,
+            request_timeout=DOWNLOAD_TIMEOUT,
+            max_size=max_size,
+            parse=False,
+        )
+        if answer.status == 404:
+            raise NextcloudTalkFileGoneError(f"{label}: not found", status=404)
+        self._check(answer, label)
+        return answer.raw
 
     async def _webdav_mkdirs(self, user_id: str, folder: str) -> None:
         """Create ``folder`` and its parents; existing ones answer 405."""

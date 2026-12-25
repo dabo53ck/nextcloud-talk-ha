@@ -80,9 +80,18 @@ CONF_ASSISTANT: Final = "assistant"
 # then acts as that person's user, which the logbook shows.
 CONF_PERSON: Final = "person"
 
+# AI Task entity that looks at pictures for Assist (optional). Missing means
+# that Assist sees no pictures.
+CONF_PICTURE_AI: Final = "picture_ai"
+
 # Assist only answers messages at most this many seconds old, so that a
-# backlog after an outage does not switch lights hours later.
+# backlog after an outage does not switch lights hours later. It counts when
+# a message arrives and again when its turn comes.
 ASSIST_MAX_AGE: Final = 120
+
+# Seconds an AI may take to look at one picture, within the time Assist has
+# for the whole answer.
+PICTURE_TIMEOUT: Final = 120
 
 # Event on the bus for every incoming message and reaction, and the event
 # types of the event entity of a conversation.
@@ -115,7 +124,13 @@ MANUFACTURER: Final = "Nextcloud"
 # or a proxy in front of it, may accept less (then file_too_large).
 MAX_ATTACHMENT_SIZE: Final = 50 * 1024 * 1024
 
-# Seconds for downloading an attachment from an address.
+# Largest picture from a conversation Home Assistant loads for an AI, and
+# the number of newest pictures per account that can be loaded.
+MAX_PICTURE_SIZE: Final = 20 * 1024 * 1024
+PICTURE_MEMORY: Final = 100
+
+# Seconds for downloading an attachment from an address, or a picture from
+# a conversation.
 DOWNLOAD_TIMEOUT: Final = 60
 
 # Actions (services.yaml) and the fields they share. ATTR_MESSAGE and

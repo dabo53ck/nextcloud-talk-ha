@@ -48,6 +48,9 @@ bot or extra app.
   reacts with 🔕.
 - **Chat with Assist:** Assist answers in one-to-one chats, and in group
   chats when someone @-mentions the Home Assistant account.
+- **Pictures from the chat:** Assist answers questions about a photo, and
+  automations can have it described or send it on. To look at pictures, you
+  need an AI that understands them.
 - **Repairs** when Nextcloud cannot be reached for a while or a conversation
   no longer exists.
 - English and German.
@@ -262,6 +265,10 @@ or while the integration reloads (for example after you change a
 conversation). After a short outage, it reports what was written in between.
 Conversations on another Nextcloud server only send.
 
+Each of these open requests keeps one PHP process of Nextcloud busy. On a
+small server with only a few PHP processes, let only the conversations
+that need it report messages.
+
 ### Events
 
 Each conversation that reports messages gets an event entity, for example
@@ -272,9 +279,12 @@ Each conversation that reports messages gets an event entity, for example
 |---|---|
 | `type` | `message`, `reaction` or `reaction_removed`. The event entity calls it `event_type`. |
 | `message_id` | ID of the message. For a reaction, the message that got it. It matches the `message_id` in the response of *Send message*. |
-| `message` | Text of the message, with mentions as `@name`. |
+| `message` | Text of the message, with mentions as `@name`. For a file without text, the file name. |
 | `from_home_assistant` | For a reaction: `true` if it is on a message that Home Assistant sent, for example an alert. Always `false` for `message`, because Home Assistant does not report its own messages. |
 | `reply_to`, `reply_to_message` | ID and text of the message that a new message replies to. Empty for reactions. |
+| `file_type` | Kind of file in a new message: `image`, `video`, `voice`, `audio` or `file`. Empty without a file and for reactions. |
+| `file_name` | Name of the file. |
+| `media_content_id`, `media_content_type` | Only for `image`: what an action needs to use the picture as an attachment, see [Pictures](#pictures). |
 | `reaction` | The emoji. Empty for a removed reaction if Home Assistant had not seen the message since it started. |
 | `user_id`, `user_name` | Nextcloud user ID and name of the person who wrote or reacted. |
 | `timestamp` | When the message or reaction was sent, in UTC. |
@@ -282,9 +292,20 @@ Each conversation that reports messages gets an event entity, for example
 The event `nextcloud_talk_event` also has `entity_id`, the notify entity of
 the conversation, and `device_id`. Nothing from the Home Assistant account
 itself or from bots is reported, and neither are Talk's other system
-messages, such as someone joining the conversation. The state history does
-not keep the texts of the messages. If you set the conversation back to
-**Only send**, Home Assistant removes its event entity.
+messages, such as someone joining the conversation. If you set the
+conversation back to **Only send**, Home Assistant removes its event entity.
+
+Home Assistant stores the texts and file names: its database keeps the
+events as long as the history, a file in `.storage` keeps the newest message
+of each conversation, and traces of automations hold what started them. To
+keep the events out of the database, exclude them:
+
+```yaml
+recorder:
+  exclude:
+    event_types:
+      - nextcloud_talk_event
+```
 
 Anyone who can write or react in the conversation, including guests in a
 public conversation, can start an automation on these events. For anything
@@ -300,12 +321,23 @@ conversation:
   Assistant account. Pick the account from the list that Talk shows after
   you type @, so that Talk turns it into a mention. A mention of everyone
   does not count.
-- It does not answer guests, files without a caption, or messages more than
-  2 minutes old, for example after an outage.
+- It does not answer guests, or messages more than 2 minutes old, for
+  example after an outage.
 - If someone replies to a message, an AI agent also gets the quoted text,
-  for example the text of a camera alert. It does not see pictures.
-- It answers each question as a reply, one after the other. If 5 questions
-  are still waiting, further ones get no answer.
+  for example the text of a camera alert.
+- It can answer questions about [pictures](#pictures). In a one-to-one chat,
+  it also replies to a voice message or another file without text, to say
+  that it cannot understand or open it.
+- It answers each question as a reply, one after the other. A question that
+  waited for more than 2 minutes, or a sixth one while 5 are waiting, is not
+  carried out, and Assist says so. A question you delete while it waits is
+  dropped.
+- If Assist fails, for example because the AI is switched off, it says that
+  it cannot answer. The reason is in the Home Assistant logs. If an answer
+  takes more than 5 minutes, Assist gives up and says so; check then whether
+  anything happened.
+- Several files, or questions over the limit, get the same short sentence at
+  most once a minute.
 - It remembers what each person said, so follow-up questions work. After 5
   minutes without a message, it starts a new conversation.
 
@@ -317,16 +349,23 @@ What you can write, for example:
 | Turn on the lights. | If the device of the conversation has an area (see below), the lights in that area go on. |
 | @Home Assistant What is the temperature in the living room? | In a group chat, with a mention of the account (here called "Home Assistant"), Assist answers with the temperature. |
 | "Is that a delivery?" as a reply to the alert "A person is standing next to the car." | If the assistant uses an AI agent, it answers from the text of the alert. |
+| A photo of a letter with the text "When is the appointment?" | With an AI for [pictures](#pictures), Assist answers from what that AI reads in the photo. |
 
-After this choice, Home Assistant asks for two settings:
+After this choice, Home Assistant asks for these settings:
 
 - **Assistant:** one of the assistants under **Settings → Voice
   assistants**. Left empty, the preferred one answers. Home Assistant uses
   its conversation agent, its language and its setting **Prefer handling
-  commands locally**.
+  commands locally**. In replies and for pictures, only commands are handled
+  locally: Home Assistant's own agent does not see the quoted message or the
+  picture, so questions go to the AI.
 - **Who writes here?** Only in one-to-one chats: Assist answers as if this
   person's Home Assistant user asked. Leave it empty if the person has no
   user.
+- **Look at pictures with:** the AI that looks at pictures for Assist, see
+  [Pictures](#pictures). The field appears once Home Assistant has an AI Task
+  that takes attachments. Left empty, Assist sees no pictures, and says so
+  when someone sends only a photo.
 
 Each conversation is a device. Give that device an area, and Assist takes
 the area into account: "turn on the lights" then means the lights there.
@@ -338,7 +377,59 @@ third choice does not appear.
 > Assist, as far as the entities exposed to Assist allow (**Settings → Voice
 > assistants → Expose**). Turn Assist on only in conversations with people
 > you trust. Public conversations, which anyone with the link can join,
-> never get Assist.
+> never get Assist; if someone opens a group for guests, Assist stops there.
+> Text in a picture can also try to give the AI orders.
+
+### Pictures
+
+**You need** an AI under **AI Task** in Home Assistant whose model understands
+pictures. Home Assistant cannot tell whether it does: with Ollama, for
+example, you can also choose a model that sees nothing, and it may then make
+something up. To check, send a photo that leaves no doubt, such as one of a
+cup on a table, and see whether the answer fits.
+
+**In Assist:** select the gear button next to the conversation (**Change
+messages and Assist**), keep **Report them and let Assist answer**, and choose
+the AI under **Look at pictures with** in the next step. Then:
+
+| You send | What happens |
+|---|---|
+| A photo with a question as its text | Assist answers the question. |
+| A reply to a message with a picture, for example a camera alert | Assist looks at that picture and answers. |
+| A photo without text | Assist says what it shows. |
+
+In a group chat, all of this needs an @-mention of the Home Assistant account,
+which can also be the only text.
+
+What to expect:
+
+- The AI works twice: it describes the picture, then your assistant answers
+  from the description. With a local model on a home server, this took about
+  15 seconds in our test. Several photos are answered one after the other.
+- If your assistant uses Home Assistant's own agent instead of an AI, you get
+  the description itself as the answer. A text that agent understands as a
+  command is carried out without a look at the picture.
+- Your assistant knows only the description. To ask about another detail,
+  reply to the photo, and the AI looks at it again.
+- Small models can be wrong. Do not rely on them for anything important.
+- With an AI in the cloud, the pictures leave your home.
+
+**In automations:** use `media_content_id` and `media_content_type` from the
+[event](#events) as the attachment of an action, for example of
+`ai_task.generate_data` or `nextcloud_talk.send_message`. The examples under
+[Receiving](#receiving) include one.
+
+Home Assistant downloads a picture only when something needs it, with the
+account you signed in. It does not save it, but AI Task keeps a copy for a
+few minutes. The last 100 pictures of each account since the last start of
+Home Assistant are available, up to 20 MB each, in the formats JPEG, PNG, GIF
+and WebP. A picture is gone when its message is deleted, or when you remove
+the conversation or set it to **Only send**.
+
+The media browser shows an empty **Nextcloud Talk** folder, because chats are
+private. But the ID of the newest picture is an attribute of the event entity,
+and every user of your Home Assistant who can run actions could use it to have
+the picture described or sent on.
 
 ## Examples
 
@@ -464,6 +555,39 @@ actions:
         {{ trigger.event.data.user_name }} is taking care of it.
 ```
 
+Describe each photo someone sends, with an [AI that understands
+pictures](#pictures). Use a conversation that only reports messages: where
+Assist answers too, a photo would get two answers. `mode: queued` matters,
+because several photos arrive as separate messages. The action uses the
+preferred AI Task of Home Assistant. If you have none, or it cannot look at
+pictures, add `entity_id` with one that can under `data`.
+
+```yaml
+mode: queued
+triggers:
+  - trigger: event
+    event_type: nextcloud_talk_event
+    event_data:
+      type: message
+      file_type: image
+      entity_id: notify.family
+actions:
+  - action: ai_task.generate_data
+    data:
+      task_name: Picture from Talk
+      instructions: Describe this picture in two short sentences.
+      attachments:
+        media_content_id: "{{ trigger.event.data.media_content_id }}"
+        media_content_type: "{{ trigger.event.data.media_content_type }}"
+    response_variable: result
+  - action: nextcloud_talk.send_message
+    target:
+      entity_id: notify.family
+    data:
+      reply_to: "{{ trigger.event.data.message_id }}"
+      message: "{{ result.data }}"
+```
+
 Pause camera alerts for an hour when someone reacts to one of them with 🔕.
 Removing the 🔕 ends the pause early. Give the alerts the title *Camera
 alert*: the automation looks for it, so a 🔕 on another message does
@@ -566,6 +690,12 @@ Talk again instead; the repair then goes away.
   2 minutes old, so the clocks of Home Assistant and Nextcloud must be
   right. The diagnostics show for each conversation whether receiving works
   and the last error.
+- **Assist describes a picture wrongly or invents something:** the model of
+  the AI Task may not understand pictures, see [Pictures](#pictures).
+- **"I could not look at this picture", or the assistant says it cannot see
+  it:** the Home Assistant logs say why. The AI may be switched off or take
+  longer than 2 minutes, or the picture is larger than 20 MB or in a format
+  AI models cannot read, such as HEIC.
 - **The integration does not load, or another Nextcloud Talk integration
   stops working:** another custom integration uses the same domain
   `nextcloud_talk`, and Home Assistant can load only one of them. Remove the
@@ -576,7 +706,7 @@ Talk again instead; the repair then goes away.
   kind and permissions, what it does with messages and whether receiving
   works. It leaves out the address, the login name, the user ID, the app
   password, the conversation tokens, the names of conversations and the
-  assistant and person chosen for Assist.
+  assistant, person and AI for pictures chosen for Assist.
 - **Debug logging:** enable it on the integration entry, or add
   `custom_components.nextcloud_talk: debug` under `logger:` → `logs:` in
   `configuration.yaml`. The log shows each request with its HTTP status and
@@ -597,6 +727,10 @@ Talk again instead; the repair then goes away.
 - Talk does not answer the open request for a new reaction, so a reaction
   can reach Home Assistant up to 30 seconds late. Messages arrive at once.
 - Talk allows edits only up to 24 hours after sending.
+- Edited messages are not reported, and Assist answers the text as it was
+  first sent.
+- Assist does not understand voice messages, and an AI cannot look into PDFs
+  or videos from a conversation.
 - The Talk app on the iPhone shows a preview box for the first `http` or
   `https` link of a message, and it cannot be turned off. Links with another
   scheme, such as `homeassistant://`, get no preview.

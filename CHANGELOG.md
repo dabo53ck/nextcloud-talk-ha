@@ -6,6 +6,46 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Assist answers questions about pictures.** Choose an AI under **Look at
+  pictures with** in the settings of the conversation. Then send a photo with
+  a question, or reply to a camera alert with one. The AI has to understand
+  pictures; the README says how to check. Without a choice, Assist sees no
+  pictures, as before.
+- **Automations can use pictures from the chat.** `nextcloud_talk_event` tells
+  whether a message has a picture, a video, a voice message or another file.
+  For a picture it also has an ID that other actions take as an attachment,
+  for example to describe it with AI Task.
+- An AI agent now knows when there is a picture or file it cannot see, and
+  when someone replies to a message from Home Assistant.
+
+### Changed
+
+- **Assist says so when it cannot answer.** Until now, it stayed silent. The
+  reason is in the logs. In one-to-one chats, photos, voice messages and
+  other files without text also get a reply.
+- **Questions that waited for more than 2 minutes are no longer carried out.**
+  Assist says so in the chat. A question deleted while it waits is dropped.
+
+### Fixed
+
+- With **Prefer handling commands locally**, a question in a reply now goes to
+  the AI. Before, Home Assistant's own agent could answer it without knowing
+  the quoted message, for example "None" to "Who is that?" below a camera
+  alert.
+- Receiving goes on within a minute when Nextcloud is back. Before, it could
+  take up to 5 minutes.
+- No messages are lost when a proxy answers for Nextcloud with "not found",
+  for example during a restart, or when Nextcloud fails right after Home
+  Assistant started.
+- Assist stops as soon as someone opens a group for guests. Before, it could
+  go on until the integration was loaded again.
+- When Talk could not find the file of a message, its sentence about that
+  ("shared a file which is no longer available") ended up in the event and
+  with Assist. Now the message is read again, and the sentence is left out.
+- Home Assistant no longer asks the entities for their state every 30 seconds.
+
 ## [v0.1.0] - 2026-12-21
 
 ### Added
