@@ -185,7 +185,7 @@ async def async_ask(
             agent_id=conversation.HOME_ASSISTANT_AGENT,
             device_id=device_id,
         )
-        if not _hand_on(local):
+        if not _hand_on(local, question):
             return _speech(local)
         if only_local:
             # The AI that looks at the picture knows the question too.
@@ -303,9 +303,18 @@ async def _async_look(
     return text[:_MAX_DESCRIPTION]
 
 
-def _hand_on(result: ConversationResult) -> bool:
-    """Whether the local agent passes the question on."""
+def _hand_on(result: ConversationResult, question: Question) -> bool:
+    """Whether the local agent passes the question on.
+
+    It sees neither the message replied to nor a picture. "Who is that?"
+    below a camera alert would get an answer about some entity, so there only
+    commands it carried out count.
+    """
     response = result.response
+    if (
+        question.quote is not None or question.has_picture
+    ) and response.response_type is intent.IntentResponseType.QUERY_ANSWER:
+        return True
     return (
         response.response_type is intent.IntentResponseType.ERROR
         and response.error_code in _HAND_ON

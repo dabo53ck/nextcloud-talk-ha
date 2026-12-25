@@ -15,6 +15,7 @@ from homeassistant.components.ai_task.const import DATA_COMPONENT, DATA_PREFEREN
 from homeassistant.const import CONF_TOKEN
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import intent
 from homeassistant.setup import async_setup_component
 from yarl import URL
 
@@ -819,7 +820,13 @@ async def test_picture_without_ai_agent(
     A command that agent understands is carried out without a look.
     """
     pipeline.conversation_engine = conversation.HOME_ASSISTANT_AGENT
-    assist.side_effect = [answer_of("Turned on the light"), not_understood()]
+    off_topic = answer_of("None")
+    off_topic.response.response_type = intent.IntentResponseType.QUERY_ANSWER
+    assist.side_effect = [
+        answer_of("Turned on the light"),
+        not_understood(),
+        off_topic,
+    ]
     entry = with_looker()
     chat = await start(hass, aioclient_mock, entry)
 
@@ -827,12 +834,15 @@ async def test_picture_without_ai_agent(
     await answers_done(entry)
     look.assert_not_awaited()
 
-    await chat.answer(picture(102, "Is that a parcel?"), picture(103))
+    await chat.answer(
+        picture(102, "Is that a parcel?"), picture(103), picture(104, "Who is that?")
+    )
     await answers_done(entry)
 
     assert "Is that a parcel?" in look.call_args_list[0].kwargs["instructions"]
     assert [sent["message"] for sent in chat.sent] == [
         "Turned on the light",
+        "A parcel at a door.",
         "A parcel at a door.",
         "A parcel at a door.",
     ]

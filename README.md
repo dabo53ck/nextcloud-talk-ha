@@ -356,7 +356,9 @@ After this choice, Home Assistant asks for these settings:
 - **Assistant:** one of the assistants under **Settings → Voice
   assistants**. Left empty, the preferred one answers. Home Assistant uses
   its conversation agent, its language and its setting **Prefer handling
-  commands locally**.
+  commands locally**. In replies and for pictures, only commands are handled
+  locally: Home Assistant's own agent does not see the quoted message or the
+  picture, so questions go to the AI.
 - **Who writes here?** Only in one-to-one chats: Assist answers as if this
   person's Home Assistant user asked. Leave it empty if the person has no
   user.

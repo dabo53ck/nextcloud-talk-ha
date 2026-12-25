@@ -1027,6 +1027,40 @@ async def test_assist_gets_quote(
         assert call.kwargs.get("extra_system_prompt") is None
 
 
+@pytest.mark.parametrize(
+    ("reply", "kind", "answer"),
+    [
+        (True, intent.IntentResponseType.QUERY_ANSWER, "From the AI"),
+        (True, intent.IntentResponseType.ACTION_DONE, "None"),
+        (False, intent.IntentResponseType.QUERY_ANSWER, "None"),
+    ],
+    ids=["question_in_reply", "command_in_reply", "question_alone"],
+)
+async def test_questions_in_replies_go_to_the_ai(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    assist: AsyncMock,
+    pipeline: SimpleNamespace,
+    reply: bool,
+    kind: intent.IntentResponseType,
+    answer: str,
+) -> None:
+    """The local agent does not know the quote, so its answer would be off."""
+    pipeline.prefer_local_intents = True
+    local = answer_of("None")
+    local.response.response_type = kind
+    assist.side_effect = [local, answer_of("From the AI")]
+    entry = entry_with({CONF_MESSAGES: MESSAGES_ASSIST})
+    chat = await start(hass, aioclient_mock, entry)
+
+    await chat.answer(
+        message(101, "Who is that?", parent=from_home_assistant(99) if reply else None)
+    )
+    await answers_done(entry)
+
+    assert [sent["message"] for sent in chat.sent] == [answer]
+
+
 async def test_local_assistant_gets_question_only(
     hass: HomeAssistant,
     aioclient_mock: AiohttpClientMocker,

@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- With **Prefer handling commands locally**, a question in a reply or about a
+  picture now goes to the AI. Before, Home Assistant's own agent could answer
+  it without knowing the quoted message or the picture, for example "None" to
+  "Who is that?" below a camera alert.
+
 ## [v0.2.0-rc.1] - 2026-12-25
 
 ### Added
