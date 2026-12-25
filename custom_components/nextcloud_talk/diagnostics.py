@@ -24,6 +24,7 @@ from .const import (
     CONF_ASSISTANT,
     CONF_MESSAGES,
     CONF_PERSON,
+    CONF_PICTURE_AI,
     CONF_USER_ID,
     MESSAGES_SEND_ONLY,
     SUBENTRY_TYPE_CONVERSATION,
@@ -137,6 +138,7 @@ def _messages(
         # Only whether they are set: a person entity can name someone.
         "assistant_chosen": CONF_ASSISTANT in subentry.data,
         "person_chosen": CONF_PERSON in subentry.data,
+        "picture_ai_chosen": CONF_PICTURE_AI in subentry.data,
     }
     if receiver is not None:
         result["receiving"] = {

@@ -21,8 +21,8 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .const import CONF_FEDERATED, DOMAIN, EVENT_TYPES, SUBENTRY_TYPE_CONVERSATION
 from .entity import conversation_device_info, conversation_unique_id
-from .models import NextcloudTalkConfigEntry
-from .receiver import event_signal, receives_messages
+from .models import NextcloudTalkConfigEntry, receives_messages
+from .receiver import event_signal
 
 # Events come from the receiver; there is nothing to poll.
 PARALLEL_UPDATES = 0
@@ -60,9 +60,12 @@ class NextcloudTalkEventEntity(EventEntity):
     """Reports new messages and reactions in one conversation."""
 
     _attr_has_entity_name = True
+    _attr_should_poll = False
     _attr_translation_key = "message"
     _attr_event_types = list(EVENT_TYPES)
-    _unrecorded_attributes = frozenset({"message", "reply_to_message"})
+    _unrecorded_attributes = frozenset(
+        {"message", "reply_to_message", "file_name", "media_content_id"}
+    )
 
     def __init__(
         self,

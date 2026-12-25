@@ -28,8 +28,14 @@ from .const import (
     DOMAIN,
     SUBENTRY_TYPE_CONVERSATION,
 )
-from .models import NextcloudTalkConfigEntry, NextcloudTalkData, async_create_session
-from .receiver import ConversationReceiver, receives_messages
+from .models import (
+    NextcloudTalkConfigEntry,
+    NextcloudTalkData,
+    async_create_session,
+    receives_messages,
+)
+from .pictures import async_forget_pictures
+from .receiver import ConversationReceiver
 from .services import async_setup_services
 
 _LOGGER = logging.getLogger(__name__)
@@ -147,6 +153,7 @@ async def async_remove_entry(
     may also be used by something else, so it stays. Deleting is the last
     request ever made with the password, so a failure is only logged.
     """
+    async_forget_pictures(hass, entry.entry_id)
     if not entry.data.get(CONF_APP_PASSWORD_CREATED):
         return
     # The entry is already unloaded here, so its session is gone.

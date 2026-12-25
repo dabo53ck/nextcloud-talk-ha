@@ -69,8 +69,8 @@ rules:
     status: done
     comment: >-
       There is no options flow. What a conversation does with messages, and
-      the assistant and person for Assist, are set when it is added or with
-      Reconfigure; the README describes them.
+      the assistant, person and AI for pictures for Assist, are set when it
+      is added or with Reconfigure; the README describes them.
   docs-installation-parameters: done
   entity-unavailable:
     status: exempt

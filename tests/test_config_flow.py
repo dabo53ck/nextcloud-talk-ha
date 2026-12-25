@@ -44,6 +44,7 @@ from custom_components.nextcloud_talk.const import (
     CONF_FEDERATED,
     CONF_MESSAGES,
     CONF_PERSON,
+    CONF_PICTURE_AI,
     CONF_USER_ID,
     DOMAIN,
     LOGIN_FLOW_DEVICE_NAME,
@@ -2703,6 +2704,59 @@ async def test_subentry_reconfigure_assistant(
         CONF_MESSAGES: MESSAGES_ASSIST,
         CONF_ASSISTANT: "01JPIPELINECLOUD0000000000",
     }
+
+
+@pytest.mark.usefixtures("assist", "receiver_start")
+async def test_subentry_picture_ai(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """The AI for pictures is offered where one takes attachments, and kept.
+
+    Once chosen it stays visible, also while AI Task is not loaded: saving
+    would otherwise drop it without a word.
+    """
+    entry = await _reconfigure_entry(
+        hass, aioclient_mock, {CONF_MESSAGES: MESSAGES_ASSIST}
+    )
+
+    async def _open() -> dict[str, Any]:
+        result = await entry.start_subentry_reconfigure_flow(hass, SUBENTRY_ID)
+        result = await _answer_messages(hass, result, MESSAGES_ASSIST)
+        return dict(result)
+
+    # An AI without attachments is of no use for pictures.
+    hass.config.components.add("ai_task")
+    hass.states.async_set("ai_task.text", "unknown", {"supported_features": 1})
+    result = await _open()
+    assert CONF_PICTURE_AI not in _fields(result)
+    hass.config_entries.subentries.async_abort(result["flow_id"])
+
+    # One that only rates its attachments is left out of the list.
+    hass.states.async_set("ai_task.judge", "unknown", {"supported_features": 10})
+    hass.states.async_set("ai_task.looker", "unknown", {"supported_features": 3})
+    result = await _open()
+    assert _fields(result)[CONF_PICTURE_AI] is None
+    selector = result["data_schema"].schema[CONF_PICTURE_AI]
+    assert set(selector.config["exclude_entities"]) == {"ai_task.text", "ai_task.judge"}
+    await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {CONF_PICTURE_AI: "ai_task.looker"}
+    )
+    await hass.async_block_till_done()
+    assert entry.subentries[SUBENTRY_ID].data == {
+        CONF_TOKEN: TOKEN,
+        CONF_MESSAGES: MESSAGES_ASSIST,
+        CONF_PICTURE_AI: "ai_task.looker",
+    }
+
+    hass.config.components.remove("ai_task")
+    result = await _open()
+    assert _fields(result)[CONF_PICTURE_AI] == "ai_task.looker"
+    hass.config_entries.subentries.async_abort(result["flow_id"])
+
+    result = await entry.start_subentry_reconfigure_flow(hass, SUBENTRY_ID)
+    await _answer_messages(hass, result, MESSAGES_EVENTS)
+    await hass.async_block_till_done()
+    assert CONF_PICTURE_AI not in entry.subentries[SUBENTRY_ID].data
 
 
 @pytest.mark.usefixtures("receiver_start")
