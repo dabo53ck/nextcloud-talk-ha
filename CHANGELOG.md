@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [v0.2.0] - 2026-12-25
+
 ### Added
 
 - **Assist answers questions about pictures.** Choose an AI under **Look at

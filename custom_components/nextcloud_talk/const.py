@@ -12,7 +12,7 @@ DOMAIN: Final = "nextcloud_talk"
 
 # Same value as "version" in manifest.json; Nextcloud sees it in the
 # User-Agent of every request.
-VERSION: Final = "0.1.0"
+VERSION: Final = "0.2.0"
 
 # Own User-Agent for every request. It must never look like one of the Talk
 # apps ("Mozilla/5.0 (Android) Nextcloud-Talk v..."): Talk checks the
