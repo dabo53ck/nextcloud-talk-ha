@@ -13,5 +13,5 @@
   "issue_tracker": "https://github.com/dabo53ck/nextcloud-talk-ha/issues",
   "loggers": ["custom_components.nextcloud_talk"],
   "requirements": [],
-  "version": "0.1.0"
+  "version": "0.2.0"
 }
