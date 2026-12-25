@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [v0.2.0-rc.2] - 2026-12-25
+
 ### Fixed
 
 - With **Prefer handling commands locally**, a question in a reply or about a
